@@ -1,0 +1,125 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/* Design tokens (RGB triplets so Tailwind can apply alpha). */
+:root,
+.theme-dark {
+  --bg: 13 15 16;
+  --surface: 21 24 26;
+  --surface-2: 29 33 36;
+  --border: 39 43 47;
+  --text: 236 238 239;
+  --muted: 160 166 171;
+  --faint: 104 111 117;
+  --accent: 116 222 176;
+  --accent-fg: 10 22 16;
+  --accent-ink: 116 222 176;
+  --p-high: 248 113 113;
+  --p-med: 240 180 80;
+  --p-low: 116 222 176;
+  --shadow: 0 1px 0 rgb(255 255 255 / 0.02) inset, 0 10px 30px -18px rgb(0 0 0 / 0.6);
+  color-scheme: dark;
+}
+
+.theme-light {
+  --bg: 242 244 245;
+  --surface: 255 255 255;
+  --surface-2: 243 245 246;
+  --border: 222 226 229;
+  --text: 20 23 26;
+  --muted: 88 95 101;
+  --faint: 140 147 153;
+  --p-high: 220 38 38;
+  --p-med: 180 110 10;
+  --p-low: 22 140 90;
+  --shadow: 0 1px 2px rgb(16 24 32 / 0.04), 0 8px 24px -16px rgb(16 24 32 / 0.18);
+  color-scheme: light;
+}
+
+html,
+body,
+#root {
+  height: 100%;
+}
+
+body {
+  @apply bg-app text-ink font-sans antialiased;
+  font-feature-settings: 'cv11', 'ss01';
+  -webkit-font-smoothing: antialiased;
+}
+
+* {
+  scrollbar-width: thin;
+  scrollbar-color: rgb(var(--border)) transparent;
+}
+
+::selection {
+  background: rgb(var(--accent) / 0.3);
+}
+
+:focus-visible {
+  outline: 2px solid rgb(var(--accent) / 0.8);
+  outline-offset: 2px;
+  border-radius: 6px;
+}
+
+input[type='date']::-webkit-calendar-picker-indicator,
+input[type='time']::-webkit-calendar-picker-indicator {
+  opacity: 0.6;
+  cursor: pointer;
+}
+.theme-dark input[type='date']::-webkit-calendar-picker-indicator,
+.theme-dark input[type='time']::-webkit-calendar-picker-indicator {
+  filter: invert(1);
+}
+
+dialog::backdrop {
+  background: rgb(0 0 0 / 0.55);
+  backdrop-filter: blur(2px);
+}
+
+@layer components {
+  .card {
+    @apply relative flex flex-col rounded-card border border-line bg-card;
+    box-shadow: var(--shadow);
+  }
+  .card-title {
+    @apply text-[1.3rem] font-semibold tracking-[-0.01em] text-ink;
+  }
+  .input {
+    @apply h-10 w-full rounded-lg border border-line bg-elev/60 px-3 text-[0.95rem] text-ink placeholder:text-faint
+      transition-colors focus:border-accent/60 focus:outline-none;
+  }
+  .label {
+    @apply mb-1.5 block text-xs font-medium uppercase tracking-wide text-muted;
+  }
+  .btn {
+    @apply inline-flex h-10 items-center justify-center gap-2 rounded-lg px-4 text-sm font-medium transition-colors
+      disabled:cursor-not-allowed disabled:opacity-50;
+  }
+  .btn-primary {
+    @apply btn bg-accent text-accent-fg hover:brightness-105 active:brightness-95;
+  }
+  .btn-ghost {
+    @apply btn border border-line bg-elev/40 text-ink hover:bg-elev;
+  }
+  .btn-danger {
+    @apply btn bg-high/15 text-high hover:bg-high/25;
+  }
+  .icon-btn {
+    @apply inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-muted transition-colors hover:bg-elev hover:text-ink;
+  }
+  .scroll-area {
+    @apply min-h-0 overflow-y-auto overscroll-contain;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    transition-duration: 0.01ms !important;
+    animation-duration: 0.01ms !important;
+  }
+}
