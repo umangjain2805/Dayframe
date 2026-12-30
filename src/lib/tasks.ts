@@ -1,4 +1,4 @@
-import type { DateKey, Priority, Recurrence, RecurringTemplate, Stats, Task } from '../types';
+import type { DateKey, Priority, Recurrence, RecurringTemplate, Stats, Task, TaskLink } from '../types';
 import { addDays, diffDays, parseDateKey } from './date';
 import { uid } from './id';
 
@@ -10,6 +10,9 @@ export interface TaskInput {
   dueDate: DateKey;
   dueTime: string | null;
   recurrence: Recurrence;
+  /** Task-to-Unlock requirement. */
+  mandatory?: boolean;
+  link?: TaskLink | null;
 }
 
 export function tasksForDate(tasks: Task[], date: DateKey): Task[] {
@@ -41,6 +44,7 @@ export function makeTemplate(input: TaskInput, id = uid('r')): RecurringTemplate
     weekday: parseDateKey(input.dueDate).getDay(),
     startDate: input.dueDate,
     lastGenerated: input.dueDate,
+    mandatory: !!input.mandatory,
   };
 }
 
@@ -65,6 +69,8 @@ export function addTask(
     templateId: template?.id ?? null,
     carriedFrom: null,
     carryDismissed: false,
+    mandatory: !!input.mandatory,
+    link: input.link ?? null,
   };
   return {
     tasks: [...tasks, task],
@@ -101,6 +107,7 @@ export function updateTask(
             dueTime: input.dueTime,
             recurrence: input.recurrence as 'daily' | 'weekly',
             weekday: parseDateKey(input.dueDate).getDay(),
+            mandatory: input.mandatory ?? t.mandatory,
           }
         : t,
     );
@@ -124,6 +131,7 @@ export function updateTask(
             templateId,
             order: moved ? nextOrder(tasks, input.dueDate) : t.order,
             carryDismissed: moved ? false : t.carryDismissed,
+            mandatory: input.mandatory ?? t.mandatory,
           }
         : t,
     ),
@@ -224,6 +232,8 @@ export function materializeRecurring(
           templateId: tpl.id,
           carriedFrom: null,
           carryDismissed: false,
+          mandatory: tpl.mandatory,
+          link: null,
         },
       ];
     }

@@ -1,5 +1,5 @@
 import { useMemo, useRef, useState } from 'react';
-import { CalendarClock, Clock, CornerDownLeft, GripVertical, ListTodo, Pencil, Plus, Repeat, SlidersHorizontal, Trash2 } from 'lucide-react';
+import { CalendarClock, Clock, CornerDownLeft, GripVertical, KeyRound, Link2, ListTodo, Pencil, Plus, Repeat, SlidersHorizontal, Trash2 } from 'lucide-react';
 import type { Priority, Recurrence, Task } from '../../types';
 import { WidgetCard } from '../../components/ui/WidgetCard';
 import { Checkbox, Segmented } from '../../components/ui/controls';
@@ -10,7 +10,7 @@ import { formatShortDate, formatTime, isDateKey, nowMinutes, timeToMinutes } fro
 import { pendingCarryOver, progress, tasksForDate } from '../../lib/tasks';
 import { PriorityBadge } from './PriorityBadge';
 import { PRIORITY_OPTIONS } from './priority';
-import { carry, createTask, dismissCarry, nudge, removeTask, reorder, toggleTaskDone } from './actions';
+import { carry, createTask, dismissCarry, nudge, removeTask, reorder, setMandatory, toggleTaskDone } from './actions';
 
 const DRAG_TYPE = 'application/x-dayframe-task';
 
@@ -134,8 +134,20 @@ function TaskRow({ task, today, nowMin, clock24h }: { task: Task; today: string;
       >
         <span className="truncate">{task.title}</span>
         {task.templateId && <Repeat size={13} className="shrink-0 text-faint" aria-label="Repeats" />}
+        {task.link && <Link2 size={13} className="shrink-0 text-faint" aria-label="Linked to a tracker item" />}
+        {task.mandatory && <KeyRound size={13} className="shrink-0 text-accent-ink" aria-label="Mandatory (Task-to-Unlock)" />}
       </button>
       <div className="hidden shrink-0 items-center focus-within:flex group-focus-within:flex group-hover:flex">
+        <button
+          type="button"
+          className={`icon-btn h-7 w-7 ${task.mandatory ? 'text-accent-ink' : ''}`}
+          onClick={() => setMandatory(task.id, !task.mandatory)}
+          aria-pressed={task.mandatory}
+          aria-label={task.mandatory ? `Make "${task.title}" optional` : `Make "${task.title}" mandatory`}
+          title={task.mandatory ? 'Mandatory for Task-to-Unlock (click to make optional)' : 'Make mandatory for Task-to-Unlock'}
+        >
+          <KeyRound size={14} />
+        </button>
         <button type="button" className="icon-btn h-7 w-7" onClick={edit} aria-label={`Edit "${task.title}"`}>
           <Pencil size={14} />
         </button>
@@ -174,19 +186,21 @@ function AddTaskBar({ today }: { today: string }) {
   const [time, setTime] = useState('');
   const [repeat, setRepeat] = useState<Recurrence>('none');
   const [note, setNote] = useState('');
+  const [mandatory, setMandatoryFlag] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
 
   const submit = (e: React.FormEvent) => {
     e.preventDefault();
     if (!title.trim()) return inputRef.current?.focus();
     const dueDate = isDateKey(date) ? date : today;
-    createTask({ title, priority, dueDate, dueTime: time || null, recurrence: repeat });
+    createTask({ title, priority, dueDate, dueTime: time || null, recurrence: repeat, mandatory });
     setNote(dueDate !== today ? `Added for ${formatShortDate(dueDate)}` : '');
     setTitle('');
     setTime('');
     setRepeat('none');
     setDate('');
     setPriority('medium');
+    setMandatoryFlag(false);
     inputRef.current?.focus();
   };
 
@@ -208,6 +222,10 @@ function AddTaskBar({ today }: { today: string }) {
             <option value="daily">Daily</option>
             <option value="weekly">Weekly</option>
           </select>
+          <label className="flex cursor-pointer items-center gap-1.5 text-xs text-muted" title="Must be done before entertainment sites unlock (Task-to-Unlock)">
+            <input type="checkbox" checked={mandatory} onChange={(e) => setMandatoryFlag(e.target.checked)} className="accent-[rgb(var(--accent))]" />
+            <KeyRound size={13} /> Mandatory
+          </label>
         </div>
       )}
       <div className="flex h-12 items-center gap-3 rounded-xl border border-line bg-transparent px-4 transition-colors focus-within:border-accent/50">

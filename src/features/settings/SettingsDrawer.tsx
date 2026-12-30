@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { Copy, Download, ImagePlus, LayoutGrid, Link2Off, RefreshCw, RotateCcw, Upload, X } from 'lucide-react';
-import type { SearchEngineId, Settings, ThemeMode, WidgetId } from '../../types';
+import { Copy, Download, ExternalLink, ImagePlus, LayoutGrid, Link2Off, RefreshCw, RotateCcw, Upload, X } from 'lucide-react';
+import type { Appearance, SearchEngineId, Settings, ThemeMode, WidgetId } from '../../types';
 import { ConfirmDialog } from '../../components/ui/Modal';
 import { Field, Segmented, Switch } from '../../components/ui/controls';
 import { getState, resetAll, setKey, setMany, useStore } from '../../storage/store';
@@ -9,16 +9,23 @@ import { ACCENT_PRESETS, isHexColor } from '../../lib/color';
 import { defaultSettings } from '../../lib/defaults';
 import { isExtension } from '../../lib/env';
 import { buildExport, parseImport } from '../../lib/importExport';
-import { ALL_WIDGETS, cloneLayout, DEFAULT_LAYOUT, WIDGET_LABELS } from '../../lib/layout';
+import { isReelId, isShortId, normShortsUsage } from '../../lib/wellbeing';
+import { normScreenTimeData } from '../../lib/screentime';
+import { ALL_WIDGETS, DEFAULT_HIDDEN, defaultGrid, widgetLabel } from '../../lib/grid';
 import { isValidSearchTemplate, SEARCH_ENGINES } from '../../lib/search';
 import { BACKGROUND_PRESETS } from '../../lib/theme';
 import { useResolvedTheme } from '../../hooks/useTheme';
 import { disconnect, authorize, redirectUrl, requestIdentityPermission } from '../../services/googleCalendar';
 import { PomodoroSettingsDialog } from '../pomodoro/PomodoroSettingsDialog';
 import { WellbeingSettingsSection } from '../wellbeing/WellbeingSettings';
-import { clearShortsHistory } from '../wellbeing/useShortsUsage';
-import { protectWellbeing } from '../../lib/wellbeing';
-import { toDateKey } from '../../lib/date';
+import { clearScreenTimeHistory, clearShortsHistory } from '../wellbeing/useShortsUsage';
+import { protectSettings } from '../../lib/protect';
+import { PermissionsSection } from './SiteAccess';
+
+
+function patchAppearance(patch: Partial<Appearance>) {
+  setKey('settings', (s) => ({ ...s, appearance: { ...s.appearance, ...patch } }));
+}
 
 function patchSettings(patch: Partial<Settings>) {
   setKey('settings', (s) => ({ ...s, ...patch }));
@@ -97,8 +104,13 @@ function SettingsBody() {
   const toggleWidget = (id: WidgetId, visible: boolean) =>
     patchSettings({ hiddenWidgets: visible ? settings.hiddenWidgets.filter((w) => w !== id) : [...settings.hiddenWidgets, id] });
 
-  const exportData = () => {
-    const file = buildExport(getState());
+  const exportData = async () => {
+    const raw = isExtension ? await chrome.storage.local.get(['shorts', 'reels', 'screentime']) : {};
+    const file = buildExport(getState(), new Date(), {
+      shorts: normShortsUsage(raw.shorts, isShortId),
+      reels: normShortsUsage(raw.reels, isReelId),
+      screentime: normScreenTimeData(raw.screentime),
+    });
     const blob = new Blob([JSON.stringify(file, null, 2)], { type: 'application/json' });
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
@@ -151,10 +163,31 @@ function SettingsBody() {
             options={[
               { value: 'dark', label: 'Dark' },
               { value: 'light', label: 'Light' },
+              { value: 'amoled', label: 'AMOLED' },
               { value: 'system', label: 'System' },
+              { value: 'custom', label: 'Custom' },
             ]}
           />
         </div>
+        {settings.theme === 'custom' && (
+          <div className="grid grid-cols-3 gap-2 rounded-xl border border-line p-3 text-xs text-muted">
+            <label className="flex flex-col gap-1">
+              Base
+              <select className="input h-8 text-xs" value={settings.appearance.custom.base} onChange={(e) => patchAppearance({ custom: { ...settings.appearance.custom, base: e.target.value as 'dark' | 'light' } })}>
+                <option value="dark">Dark</option>
+                <option value="light">Light</option>
+              </select>
+            </label>
+            <label className="flex flex-col gap-1">
+              Background
+              <input type="color" className="h-8 w-full cursor-pointer rounded border border-line bg-transparent" value={settings.appearance.custom.bg} onChange={(e) => patchAppearance({ custom: { ...settings.appearance.custom, bg: e.target.value.toLowerCase() } })} aria-label="Custom background color" />
+            </label>
+            <label className="flex flex-col gap-1">
+              Cards
+              <input type="color" className="h-8 w-full cursor-pointer rounded border border-line bg-transparent" value={settings.appearance.custom.surface} onChange={(e) => patchAppearance({ custom: { ...settings.appearance.custom, surface: e.target.value.toLowerCase() } })} aria-label="Custom card color" />
+            </label>
+          </div>
+        )}
         <div>
           <span className="label">Accent color</span>
           <div className="flex flex-wrap items-center gap-2">
@@ -194,7 +227,7 @@ function SettingsBody() {
                 key={key}
                 label={p.name}
                 active={settings.background.type === 'preset' && settings.background.preset === key}
-                style={{ background: `${p.css(theme)}, rgb(var(--bg))` }}
+                style={{ background: `${p.css(theme.light)}, rgb(var(--bg))` }}
                 onClick={() => patchSettings({ background: { ...settings.background, type: 'preset', preset: key } })}
               />
             ))}
@@ -223,6 +256,18 @@ function SettingsBody() {
             </div>
           )}
           {settings.background.type === 'image' && (
+            <>
+              <label className="mt-3 block text-xs text-muted">
+                Blur: {settings.appearance.blur}px
+                <input type="range" min={0} max={30} step={1} value={settings.appearance.blur} onChange={(e) => patchAppearance({ blur: Number(e.target.value) })} className="mt-1 w-full accent-[rgb(var(--accent))]" />
+              </label>
+              <label className="mt-3 block text-xs text-muted">
+                Brightness: {Math.round(settings.appearance.brightness * 100)}%
+                <input type="range" min={0.3} max={1.3} step={0.05} value={settings.appearance.brightness} onChange={(e) => patchAppearance({ brightness: Number(e.target.value) })} className="mt-1 w-full accent-[rgb(var(--accent))]" />
+              </label>
+            </>
+          )}
+          {settings.background.type === 'image' && (
             <label className="mt-3 block text-xs text-muted">
               Dim photo: {Math.round(settings.background.dim * 100)}%
               <input
@@ -237,19 +282,36 @@ function SettingsBody() {
             </label>
           )}
         </div>
+        <label className="block text-xs text-muted">
+          Widget opacity: {Math.round(settings.appearance.widgetOpacity * 100)}%
+          <input type="range" min={0.4} max={1} step={0.05} value={settings.appearance.widgetOpacity} onChange={(e) => patchAppearance({ widgetOpacity: Number(e.target.value) })} className="mt-1 w-full accent-[rgb(var(--accent))]" />
+        </label>
+        <div>
+          <span className="label">Animations</span>
+          <Segmented<Appearance['reducedMotion']>
+            label="Reduced motion"
+            value={settings.appearance.reducedMotion}
+            onChange={(reducedMotion) => patchAppearance({ reducedMotion })}
+            options={[
+              { value: 'system', label: 'Follow system' },
+              { value: 'off', label: 'On' },
+              { value: 'on', label: 'Reduced' },
+            ]}
+          />
+        </div>
       </Section>
 
       <Section id="widgets" title="Widgets & layout">
         <div className="divide-y divide-line rounded-xl border border-line px-4">
           {ALL_WIDGETS.map((w) => (
-            <Switch key={w} label={WIDGET_LABELS[w]} checked={!settings.hiddenWidgets.includes(w)} onChange={(v) => toggleWidget(w, v)} />
+            <Switch key={w} label={widgetLabel(w)} checked={!settings.hiddenWidgets.includes(w)} onChange={(v) => toggleWidget(w, v)} />
           ))}
         </div>
         <div className="flex gap-2">
           <button type="button" className="btn-ghost h-9 flex-1 text-sm" onClick={() => setUI({ arrangeMode: true, settingsOpen: false })}>
-            <LayoutGrid size={15} /> Arrange layout
+            <LayoutGrid size={15} /> Edit layout
           </button>
-          <button type="button" className="btn-ghost h-9 text-sm" onClick={() => patchSettings({ layout: cloneLayout(DEFAULT_LAYOUT), hiddenWidgets: [] })}>
+          <button type="button" className="btn-ghost h-9 text-sm" onClick={() => patchSettings({ grid: defaultGrid(), hiddenWidgets: [...DEFAULT_HIDDEN] })}>
             <RotateCcw size={15} /> Default
           </button>
         </div>
@@ -292,6 +354,23 @@ function SettingsBody() {
 
       <Section id="wellbeing" title="Digital wellbeing">
         <WellbeingSettingsSection />
+        <a href="app.html#/wellbeing" className="btn-ghost h-9 w-full text-sm">
+          <ExternalLink size={14} /> Reels limiter, history & more
+        </a>
+      </Section>
+
+      <Section id="modules" title="Modules">
+        <div className="divide-y divide-line rounded-xl border border-line px-4">
+          <Switch label="Developer tools" description="DSA tracker, learning roadmaps and projects" checked={settings.modules.developer} onChange={(developer) => patchSettings({ modules: { ...settings.modules, developer } })} />
+          <Switch label="Internship tracker" checked={settings.modules.internships} onChange={(internships) => patchSettings({ modules: { ...settings.modules, internships } })} />
+          <Switch label="Achievements & celebrations" checked={settings.modules.achievements} onChange={(achievements) => patchSettings({ modules: { ...settings.modules, achievements } })} />
+          <Switch label="Reminder notifications" description="Interviews, follow-ups, deadlines and DSA revisions" checked={settings.modules.reminders} onChange={(reminders) => patchSettings({ modules: { ...settings.modules, reminders } })} />
+        </div>
+        <p className="text-xs text-faint">Turning a module off hides it; its data is kept.</p>
+      </Section>
+
+      <Section id="permissions" title="Site access">
+        <PermissionsSection />
       </Section>
 
       <Section id="integrations" title="Google Calendar (optional)">
@@ -301,7 +380,7 @@ function SettingsBody() {
       <Section id="data" title="Your data">
         <p className="text-xs text-faint">Everything is stored locally in this browser. Export a backup to move it between devices.</p>
         <div className="grid grid-cols-2 gap-2">
-          <button type="button" className="btn-ghost h-9 text-sm" onClick={exportData}>
+          <button type="button" className="btn-ghost h-9 text-sm" onClick={() => void exportData()}>
             <Download size={15} /> Export JSON
           </button>
           <button type="button" className="btn-ghost h-9 text-sm" onClick={() => fileRef.current?.click()}>
@@ -346,8 +425,10 @@ function SettingsBody() {
         onConfirm={() => {
           if (importText?.data.ok) {
             const data = { ...importText.data.data };
-            if (data.settings) data.settings = { ...data.settings, wellbeing: protectWellbeing(getState().settings.wellbeing, data.settings.wellbeing, toDateKey(new Date())) };
+            if (data.settings) data.settings = protectSettings(getState().settings, data.settings);
             setMany(data);
+            const h = importText.data.history;
+            if (h && isExtension) void chrome.runtime.sendMessage({ type: 'history:import', shorts: h.shorts, reels: h.reels, screentime: h.screentime }).catch(() => undefined);
             toast('Backup imported.');
           }
         }}
@@ -356,13 +437,12 @@ function SettingsBody() {
         open={confirm === 'settings'}
         onClose={() => setConfirm(null)}
         title="Reset settings?"
-        message="Theme, accent, background, layout, search, timer and wellbeing settings return to their defaults (strict-mode protections still apply). Your tasks, habits, notes and history are kept."
+        message="Theme, appearance, layout, search, timer, focus, limit and wellbeing settings return to their defaults (strict-mode protections still apply). Your tasks, trackers, notes and history are kept."
         confirmLabel="Reset settings"
         danger
         onConfirm={() => {
-          const fresh = defaultSettings();
-          const wellbeing = protectWellbeing(settings.wellbeing, fresh.wellbeing, toDateKey(new Date()));
-          setMany({ settings: { ...fresh, userName: settings.userName, wellbeing }, bgImage: null });
+          const fresh = protectSettings(settings, defaultSettings());
+          setMany({ settings: { ...fresh, userName: settings.userName }, bgImage: null });
           toast('Settings reset.');
         }}
       />
@@ -370,14 +450,15 @@ function SettingsBody() {
         open={confirm === 'all'}
         onClose={() => setConfirm(null)}
         title="Erase all data?"
-        message="This permanently deletes all tasks, habits, events, notes, links, statistics, Shorts history and settings in this browser. Today's Shorts count is kept. This cannot be undone."
+        message="This permanently deletes all tasks, habits, events, notes, links, statistics, developer and internship data, screen time, Shorts/Reels history and settings in this browser. Today's usage counts are kept and strict-mode protections still apply. This cannot be undone."
         confirmLabel="Erase everything"
         danger
         onConfirm={() => {
-          const wellbeing = protectWellbeing(settings.wellbeing, defaultSettings().wellbeing, toDateKey(new Date()));
+          const kept = protectSettings(settings, defaultSettings());
           resetAll();
-          setKey('settings', (s) => ({ ...s, wellbeing }));
+          setKey('settings', (s) => ({ ...s, wellbeing: kept.wellbeing, reels: kept.reels, unlock: kept.unlock, limits: kept.limits }));
           void clearShortsHistory().catch(() => undefined);
+          void clearScreenTimeHistory().catch(() => undefined);
           if (isExtension) void disconnect();
           toast('All data erased.');
         }}

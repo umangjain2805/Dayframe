@@ -1,27 +1,35 @@
 /**
- * Shorts usage coordinator. Runs in the service worker, which is the single writer of the
- * `shorts` storage key. Every mutation is serialized through one promise queue, so two
- * tabs reporting Shorts at the same moment can never double-count or overshoot the limit.
- * Each operation re-reads storage, so a service-worker restart loses nothing.
+ * Short-video usage coordinator (YouTube Shorts, Instagram Reels). Runs in the service
+ * worker, which is the single writer of each platform's usage key. Every mutation is
+ * serialized through one promise queue, so two tabs reporting at the same moment can never
+ * double-count or overshoot the limit. Each operation re-reads storage, so a
+ * service-worker restart loses nothing.
  */
 import type { StorageAdapter } from '../storage/adapter';
 import type { ShortsUsage } from '../types';
 import { normSettings } from '../lib/normalize';
 import {
-  addWatchTime, clearHistory, type CountResult, effectiveWellbeing, isShortId, normShortsUsage, pruneUsage,
-  recordShort, SHORTS_KEY, todayKey,
+  addWatchTime, clearHistory, type CountResult, effectiveWellbeing, limiterSettings, normShortsUsage, type Platform, PLATFORMS,
+  pruneUsage, recordShort, timeLimitReached, todayKey,
 } from '../lib/wellbeing';
 import { isDateKey } from '../lib/date';
+import { mergeHistory } from '../lib/importExport';
 
 export interface ShortsCoordinator {
   count(id: string): Promise<CountResult & { limit: number; enabled: boolean }>;
   addTime(date: string, ms: number): Promise<void>;
   clearHistory(): Promise<void>;
   prune(): Promise<void>;
+  /** Merges imported history (today's entry is never replaced). */
+  importHistory(usage: ShortsUsage): Promise<void>;
 }
 
-export function createShortsCoordinator(adapter: StorageAdapter, now: () => number = Date.now): ShortsCoordinator {
-  let queue: Promise<unknown> = Promise.resolve();
+/** One queue shared by every platform keeps writes to settings-derived state ordered. */
+let queue: Promise<unknown> = Promise.resolve();
+
+export function createShortsCoordinator(adapter: StorageAdapter, now: () => number = Date.now, platform: Platform = 'youtube'): ShortsCoordinator {
+  const info = PLATFORMS[platform];
+  const key = info.usageKey;
 
   /** Runs `fn` after every previously queued operation (errors don't break the chain). */
   function serial<T>(fn: () => Promise<T>): Promise<T> {
@@ -31,19 +39,21 @@ export function createShortsCoordinator(adapter: StorageAdapter, now: () => numb
   }
 
   async function load() {
-    const raw = await adapter.get([SHORTS_KEY, 'settings']);
-    return { usage: normShortsUsage(raw[SHORTS_KEY]), settings: normSettings(raw.settings) };
+    const raw = await adapter.get([key, 'settings']);
+    return { usage: normShortsUsage(raw[key], info.isId), settings: normSettings(raw.settings) };
   }
 
-  const save = (usage: ShortsUsage) => adapter.set({ [SHORTS_KEY]: usage });
+  const save = (usage: ShortsUsage) => adapter.set({ [key]: usage });
 
   return {
     count(id) {
       return serial(async () => {
         const { usage, settings } = await load();
         const today = todayKey(now());
-        const eff = effectiveWellbeing(settings.wellbeing, today);
-        if (!isShortId(id)) return { status: 'blocked' as const, count: 0, limit: eff.dailyLimit, enabled: eff.enabled };
+        const eff = effectiveWellbeing(limiterSettings(settings, platform), today);
+        if (!info.isId(id) || timeLimitReached(usage, eff, today)) {
+          return { status: 'blocked' as const, count: usage.days[today]?.ids.length ?? 0, limit: eff.dailyLimit, enabled: eff.enabled };
+        }
         const res = recordShort(pruneUsage(usage, today), eff, today, id);
         if (res.usage !== usage) await save(res.usage);
         return { ...res.result, limit: eff.dailyLimit, enabled: eff.enabled };
@@ -70,6 +80,13 @@ export function createShortsCoordinator(adapter: StorageAdapter, now: () => numb
         const { usage } = await load();
         const next = pruneUsage(usage, todayKey(now()));
         if (next !== usage) await save(next);
+      });
+    },
+    importHistory(incoming) {
+      return serial(async () => {
+        const { usage } = await load();
+        const today = todayKey(now());
+        await save(pruneUsage(mergeHistory(usage, normShortsUsage(incoming, info.isId), today), today));
       });
     },
   };

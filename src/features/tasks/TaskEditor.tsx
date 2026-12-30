@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { Trash2 } from 'lucide-react';
 import type { Priority, Recurrence } from '../../types';
 import { Modal, ConfirmDialog } from '../../components/ui/Modal';
-import { Field, Segmented } from '../../components/ui/controls';
+import { Field, Segmented, Switch } from '../../components/ui/controls';
 import { useStore } from '../../storage/store';
 import { setUI, useUI } from '../../storage/ui';
 import { isDateKey } from '../../lib/date';
@@ -21,6 +21,7 @@ export function TaskEditor() {
   const [date, setDate] = useState('');
   const [time, setTime] = useState('');
   const [repeat, setRepeat] = useState<Recurrence>('none');
+  const [mandatory, setMandatory] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [error, setError] = useState('');
 
@@ -31,6 +32,7 @@ export function TaskEditor() {
     setDate(task.dueDate);
     setTime(task.dueTime ?? '');
     setRepeat(templates.find((t) => t.id === task.templateId)?.recurrence ?? 'none');
+    setMandatory(task.mandatory);
     setError('');
     // Only re-initialise when a different task is opened.
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -49,8 +51,7 @@ export function TaskEditor() {
     if (!task) return;
     if (!title.trim()) return setError('Please enter a task title.');
     if (!isDateKey(date)) return setError('Please choose a valid date.');
-    saveTask(task.id, { title, priority, dueDate: date, dueTime: time || null, recurrence: repeat });
-    close();
+    if (saveTask(task.id, { title, priority, dueDate: date, dueTime: time || null, recurrence: repeat, mandatory })) close();
   };
 
   return (
@@ -64,7 +65,7 @@ export function TaskEditor() {
             <button
               type="button"
               className="btn-danger mr-auto"
-              onClick={() => (task?.templateId ? setConfirmDelete(true) : (removeTask(task!.id), close()))}
+              onClick={() => (task?.templateId ? setConfirmDelete(true) : removeTask(task!.id) && close())}
             >
               <Trash2 size={16} /> Delete
             </button>
@@ -100,6 +101,14 @@ export function TaskEditor() {
               <option value="weekly">Every week (same weekday)</option>
             </select>
           </Field>
+          <div className="rounded-xl border border-line px-4">
+            <Switch
+              label="Mandatory task"
+              description="Entertainment sites stay locked until mandatory tasks are done (Task-to-Unlock)."
+              checked={mandatory}
+              onChange={setMandatory}
+            />
+          </div>
           {error && <p className="text-sm text-high">{error}</p>}
         </form>
       </Modal>

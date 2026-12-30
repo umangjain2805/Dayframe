@@ -91,7 +91,7 @@ describe('limit and counting', () => {
 
 describe('settings and strict mode', () => {
   it('defaults to enabled with 10 Shorts and migrates existing settings', () => {
-    expect(defaultWellbeing()).toEqual({ enabled: true, dailyLimit: 10, strict: false, pending: null });
+    expect(defaultWellbeing()).toEqual({ enabled: true, dailyLimit: 10, timeLimitMin: 0, strict: false, pending: null });
     const old = normalizeKey('settings', { userName: 'Umang', theme: 'light', accent: '#123456' });
     expect(old.theme).toBe('light');
     expect(old.wellbeing).toEqual(defaultWellbeing());
@@ -100,7 +100,7 @@ describe('settings and strict mode', () => {
 
   it('applies everything immediately without strict mode', () => {
     const w = changeWellbeing(defaultWellbeing(), { dailyLimit: 25, enabled: false }, T);
-    expect(w).toEqual({ enabled: false, dailyLimit: 25, strict: false, pending: null });
+    expect(w).toEqual({ enabled: false, dailyLimit: 25, timeLimitMin: 0, strict: false, pending: null });
   });
 
   it('defers relaxing changes to tomorrow in strict mode, but applies tightening now', () => {
@@ -130,13 +130,13 @@ describe('settings and strict mode', () => {
     w = changeWellbeing(w, { strict: false }, T);
     expect(effectiveWellbeing(w, T).strict).toBe(true);
     expect(effectiveWellbeing(w, '2026-12-31').strict).toBe(false);
-    expect(settleWellbeing(w, '2026-12-31')).toEqual({ enabled: true, dailyLimit: 5, strict: false, pending: null });
+    expect(settleWellbeing(w, '2026-12-31')).toEqual({ enabled: true, dailyLimit: 5, timeLimitMin: 0, strict: false, pending: null });
   });
 
   it('stops reset/import from bypassing strict mode', () => {
     const strict = changeWellbeing(defaultWellbeing(), { strict: true, dailyLimit: 3 }, T);
     const safe = protectWellbeing(strict, defaultWellbeing(), T);
-    expect(effectiveWellbeing(safe, T)).toEqual({ enabled: true, dailyLimit: 3, strict: true });
+    expect(effectiveWellbeing(safe, T)).toEqual({ enabled: true, dailyLimit: 3, timeLimitMin: 0, strict: true });
     expect(safe.pending).toMatchObject({ dailyLimit: 10, strict: false, effectiveDate: '2026-12-31' });
     const relaxed = defaultWellbeing();
     expect(protectWellbeing(relaxed, { ...relaxed, dailyLimit: 50 }, T).dailyLimit).toBe(50);
@@ -257,7 +257,7 @@ describe('content-script playback tracker', () => {
 });
 
 describe('integration with existing data', () => {
-  it('adds the wellbeing widget to saved layouts without moving existing widgets', () => {
+  it('adds the wellbeing widget to saved legacy layouts without moving existing widgets', () => {
     const saved = [[['notes'], ['pomodoro', 'habits'], ['agenda', 'tasks']], [['analytics'], ['links']]];
     const l = normalizeLayout(saved);
     expect(l[0]).toEqual(saved[0]);

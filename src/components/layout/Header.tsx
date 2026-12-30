@@ -1,31 +1,62 @@
 import { useEffect, useRef, useState } from 'react';
-import { CalendarDays, Globe, Search, Settings } from 'lucide-react';
+import { BarChart3, Briefcase, CalendarDays, Code2, Globe, LayoutGrid, Search, Settings, ShieldCheck, Sparkles } from 'lucide-react';
 import { useStore } from '../../storage/store';
-import { setUI } from '../../storage/ui';
+import { setUI, useUI } from '../../storage/ui';
 import { useClock } from '../../hooks/useToday';
 import { formatHeaderDate } from '../../lib/date';
 import { resolveQuery, SEARCH_ENGINES, toUrl } from '../../lib/search';
 
+/** Links to the dedicated pages (app.html), shown as compact icons on the New Tab. */
+function useNavItems() {
+  const modules = useStore('settings').modules;
+  return [
+    { href: 'app.html#/focus', label: 'Focus & limits', icon: ShieldCheck, show: true },
+    { href: 'app.html#/dsa', label: 'Developer', icon: Code2, show: modules.developer },
+    { href: 'app.html#/internships', label: 'Internships', icon: Briefcase, show: modules.internships },
+    { href: 'app.html#/analytics', label: 'Analytics', icon: BarChart3, show: true },
+  ].filter((i) => i.show);
+}
+
 export function Header() {
   const { now } = useClock();
+  const nav = useNavItems();
+  const edit = useUI((s) => s.arrangeMode);
   return (
-    <header className="flex h-[58px] shrink-0 items-center gap-4 border-b border-line/80 px-5 sm:px-10">
-      <div className="flex w-[170px] shrink-0 items-center gap-3 lg:w-[260px]">
+    <header className="flex h-[58px] shrink-0 items-center gap-4 border-b border-line/80 px-5 sm:px-8">
+      <div className="flex shrink-0 items-center gap-3 lg:w-[230px]">
         <CalendarDays size={28} strokeWidth={1.7} className="text-accent" aria-hidden />
-        <span className="text-[1.3rem] font-semibold tracking-[-0.01em]">Dayframe</span>
+        <span className="hidden text-[1.3rem] font-semibold tracking-[-0.01em] sm:inline">Dayframe</span>
       </div>
       <div className="flex min-w-0 flex-1 justify-center">
         <SearchBar />
       </div>
-      <div className="flex shrink-0 items-center justify-end gap-6 lg:w-[260px]">
-        <time className="hidden text-[1.02rem] text-ink/90 sm:block" dateTime={now.toISOString().slice(0, 10)}>
+      <nav aria-label="Dayframe pages" className="flex shrink-0 items-center justify-end gap-1 lg:min-w-[230px]">
+        {nav.map(({ href, label, icon: Icon }) => (
+          <a key={href} href={href} className="icon-btn h-9 w-9 text-ink/80" aria-label={label} title={label}>
+            <Icon size={19} strokeWidth={1.8} />
+          </a>
+        ))}
+        <span className="mx-1.5 hidden h-6 w-px bg-line md:block" aria-hidden />
+        <button type="button" className="icon-btn h-9 w-9 text-ink/80" aria-label="Zen mode" title="Zen mode (Z)" onClick={() => setUI({ zenMode: true })}>
+          <Sparkles size={19} strokeWidth={1.8} />
+        </button>
+        <button
+          type="button"
+          className={`icon-btn h-9 w-9 ${edit ? 'bg-accent/15 text-accent-ink' : 'text-ink/80'}`}
+          aria-label="Edit layout"
+          aria-pressed={edit}
+          title="Edit layout"
+          onClick={() => setUI({ arrangeMode: !edit })}
+        >
+          <LayoutGrid size={19} strokeWidth={1.8} />
+        </button>
+        <time className="ml-2 hidden whitespace-nowrap text-[1rem] text-ink/90 xl:block" dateTime={now.toISOString().slice(0, 10)}>
           {formatHeaderDate(now)}
         </time>
-        <span className="hidden h-7 w-px bg-line sm:block" aria-hidden />
-        <button type="button" className="icon-btn h-9 w-9 text-ink/90" aria-label="Open settings" title="Settings" onClick={() => setUI({ settingsOpen: true })}>
-          <Settings size={22} strokeWidth={1.7} />
+        <button type="button" className="icon-btn ml-1 h-9 w-9 text-ink/90" aria-label="Open settings" title="Settings" onClick={() => setUI({ settingsOpen: true })}>
+          <Settings size={21} strokeWidth={1.7} />
         </button>
-      </div>
+      </nav>
     </header>
   );
 }
@@ -58,7 +89,7 @@ function SearchBar() {
   const engineName = settings.searchEngine === 'custom' ? 'custom search' : SEARCH_ENGINES[settings.searchEngine].name;
 
   return (
-    <form role="search" onSubmit={submit} className="w-full max-w-[676px]">
+    <form role="search" onSubmit={submit} className="w-full max-w-[640px]">
       <label className="flex h-10 items-center gap-3 rounded-lg border border-line bg-elev/50 px-3.5 transition-colors focus-within:border-accent/50 focus-within:bg-elev/80">
         {isUrl ? <Globe size={20} className="shrink-0 text-muted" aria-hidden /> : <Search size={20} className="shrink-0 text-muted" aria-hidden />}
         <input

@@ -8,6 +8,7 @@ import type { AppData, StoreKey } from '../types';
 import { defaultData, SCHEMA_VERSION } from '../lib/defaults';
 import { normalizeKey, STORE_KEYS } from '../lib/normalize';
 import { storage, type StorageAdapter } from './adapter';
+import { runMigrations } from './migrations';
 
 type Listener = () => void;
 
@@ -29,6 +30,8 @@ export function onStoreError(fn: (msg: string) => void) {
 
 export async function initStore(customAdapter?: StorageAdapter): Promise<void> {
   if (customAdapter) adapter = customAdapter;
+  // Upgrade older data first (no-op when current). Failure falls back to normalizing.
+  await runMigrations(adapter).catch((err: unknown) => console.error('Dayframe: migration failed', err));
   const raw = await adapter.get([...STORE_KEYS, 'schemaVersion']);
   const next = { ...state };
   const missing: Record<string, unknown> = {};

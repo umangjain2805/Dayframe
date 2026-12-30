@@ -16,7 +16,12 @@ export function phaseDurationMs(phase: PomodoroPhase, s: PomodoroSettings): numb
 
 export function idleState(phase: PomodoroPhase, s: PomodoroSettings, cycleCount: number, now: number): PomodoroState {
   const durationMs = phaseDurationMs(phase, s);
-  return { phase, status: 'idle', endsAt: null, remainingMs: durationMs, durationMs, cycleCount, updatedAt: now };
+  return { phase, status: 'idle', endsAt: null, remainingMs: durationMs, durationMs, cycleCount, updatedAt: now, deep: false, strict: false, scheduleId: null };
+}
+
+/** A strict Deep Work session can't be paused, reset, switched or ended early. */
+export function isLocked(state: PomodoroState): boolean {
+  return state.deep && state.strict && state.phase === 'focus' && state.status !== 'idle';
 }
 
 export function remainingMs(state: PomodoroState, now: number): number {
@@ -31,16 +36,50 @@ export function start(state: PomodoroState, now: number): PomodoroState {
 }
 
 export function pause(state: PomodoroState, now: number): PomodoroState {
-  if (state.status !== 'running') return state;
+  if (state.status !== 'running' || isLocked(state)) return state;
   return { ...state, status: 'paused', endsAt: null, remainingMs: remainingMs(state, now), updatedAt: now };
 }
 
 export function reset(state: PomodoroState, s: PomodoroSettings, now: number): PomodoroState {
+  if (isLocked(state)) return state;
   return idleState(state.phase, s, state.cycleCount, now);
 }
 
 export function selectPhase(state: PomodoroState, phase: PomodoroPhase, s: PomodoroSettings, now: number): PomodoroState {
+  if (isLocked(state)) return state;
   return idleState(phase, s, state.cycleCount, now);
+}
+
+/**
+ * Starts a Deep Work focus session on the shared Pomodoro timer. Any break or plain focus
+ * phase is replaced; a strict session already in progress is left alone.
+ */
+export function startDeepWork(
+  state: PomodoroState,
+  opts: { minutes: number; strict: boolean; scheduleId?: string | null; endsAt?: number },
+  now: number,
+): PomodoroState {
+  if (isLocked(state)) return state;
+  const durationMs = Math.max(60_000, Math.round(opts.minutes) * 60_000);
+  const endsAt = opts.endsAt ?? now + durationMs;
+  return {
+    phase: 'focus',
+    status: 'running',
+    endsAt,
+    remainingMs: Math.max(0, endsAt - now),
+    durationMs,
+    cycleCount: state.cycleCount,
+    updatedAt: now,
+    deep: true,
+    strict: opts.strict,
+    scheduleId: opts.scheduleId ?? null,
+  };
+}
+
+/** Ends a non-strict Deep Work session early. Nothing is recorded. */
+export function endDeepWork(state: PomodoroState, s: PomodoroSettings, now: number): PomodoroState {
+  if (!state.deep || isLocked(state)) return state;
+  return idleState('focus', s, state.cycleCount, now);
 }
 
 export function isDue(state: PomodoroState, now: number): boolean {
@@ -59,6 +98,7 @@ export interface PhaseCompletion {
   next: PomodoroState;
   finished: PomodoroPhase;
   focusMinutes: number;
+  deep: boolean;
 }
 
 /** Finishes the current phase and prepares the next one. */
@@ -82,20 +122,23 @@ export function completePhase(state: PomodoroState, s: PomodoroSettings, now: nu
     next,
     finished,
     focusMinutes: finished === 'focus' ? Math.round(state.durationMs / 60_000) : 0,
+    deep: finished === 'focus' && state.deep,
   };
 }
 
 export function formatCountdown(ms: number): string {
   const total = Math.ceil(ms / 1000);
-  const m = Math.floor(total / 60);
+  const h = Math.floor(total / 3600);
+  const m = Math.floor((total % 3600) / 60);
   const sec = total % 60;
-  return `${String(m).padStart(2, '0')}:${String(sec).padStart(2, '0')}`;
+  const mm = h > 0 ? String(m).padStart(2, '0') : String(Math.floor(total / 60)).padStart(2, '0');
+  return h > 0 ? `${h}:${mm}:${String(sec).padStart(2, '0')}` : `${mm}:${String(sec).padStart(2, '0')}`;
 }
 
-export function completionMessage(finished: PomodoroPhase, next: PomodoroState): { title: string; message: string } {
+export function completionMessage(finished: PomodoroPhase, next: PomodoroState, deep = false): { title: string; message: string } {
   if (finished === 'focus') {
     return {
-      title: 'Focus session complete',
+      title: deep ? 'Deep work session complete' : 'Focus session complete',
       message: next.phase === 'longBreak' ? 'Great work! Time for a long break.' : 'Nice job. Take a short break.',
     };
   }

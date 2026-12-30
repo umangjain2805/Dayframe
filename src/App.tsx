@@ -1,69 +1,73 @@
-import { useEffect, useLayoutEffect, useMemo, useState } from 'react';
-import { getState, setMany, useStore } from './storage/store';
-import { ClockContext } from './hooks/useToday';
-import { ThemeContext } from './hooks/useTheme';
-import { useNow } from './hooks/useNow';
-import { toDateKey } from './lib/date';
-import { materializeRecurring, pruneOldTasks } from './lib/tasks';
-import { applyTheme, resolveTheme } from './lib/theme';
+import { lazy, Suspense, useEffect, useRef } from 'react';
+import { setUI, useUI } from './storage/ui';
 import { Header } from './components/layout/Header';
 import { Greeting } from './components/layout/Greeting';
 import { Dashboard } from './components/layout/Dashboard';
 import { Background } from './components/layout/Background';
-import { Toast } from './components/ui/Toast';
 import { TaskEditor } from './features/tasks/TaskEditor';
 import { EventEditor } from './features/agenda/EventEditor';
 import { HabitDialog } from './features/habits/HabitDialog';
 import { AnalyticsDialog } from './features/analytics/AnalyticsDialog';
 import { SettingsDrawer } from './features/settings/SettingsDrawer';
+import { Celebration } from './features/achievements/Celebration';
+import { useAchievementWatcher } from './features/achievements/useAchievementWatcher';
 
-function usePrefersDark(): boolean {
-  const [dark, setDark] = useState(() => window.matchMedia('(prefers-color-scheme: dark)').matches);
-  useEffect(() => {
-    const mq = window.matchMedia('(prefers-color-scheme: dark)');
-    const on = (e: MediaQueryListEvent) => setDark(e.matches);
-    mq.addEventListener('change', on);
-    return () => mq.removeEventListener('change', on);
-  }, []);
-  return dark;
+const ZenMode = lazy(() => import('./features/zen/ZenMode'));
+
+function isTyping(e: KeyboardEvent) {
+  const t = e.target as HTMLElement;
+  return ['INPUT', 'TEXTAREA', 'SELECT'].includes(t.tagName) || t.isContentEditable || !!t.closest('dialog[open]');
 }
 
+/** The New Tab dashboard: focused on today's priorities. Detailed tools live in app.html. */
 export function App() {
-  const settings = useStore('settings');
-  // Minute resolution is enough for the clock, greeting, agenda and day rollover.
-  const now = useNow(60_000);
-  const today = toDateKey(now);
-  const prefersDark = usePrefersDark();
-  const theme = resolveTheme(settings.theme, prefersDark);
+  const zen = useUI((s) => s.zenMode);
+  const main = useRef<HTMLDivElement>(null);
+  useAchievementWatcher();
 
-  useLayoutEffect(() => applyTheme(theme, settings.accent), [theme, settings.accent]);
-
-  // Daily housekeeping: create today's recurring tasks, prune old completed tasks.
+  // Startup timing (visible in DevTools → Performance; used by the browser perf test).
   useEffect(() => {
-    const s = getState();
-    const m = materializeRecurring(s.tasks, s.templates, today, Date.now());
-    const tasks = pruneOldTasks(m.tasks, today);
-    if (m.changed || tasks !== s.tasks) setMany({ tasks, templates: m.templates });
-  }, [today]);
+    performance.mark('dayframe:interactive');
+  }, []);
 
-  const clock = useMemo(() => ({ now, today }), [now, today]);
+  // Keep keyboard focus inside Zen mode while it is open.
+  useEffect(() => {
+    if (zen) main.current?.setAttribute('inert', '');
+    else main.current?.removeAttribute('inert');
+  }, [zen]);
+
+  // Z toggles Zen mode (Escape exits, handled inside Zen mode).
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.ctrlKey || e.metaKey || e.altKey || isTyping(e)) return;
+      if (e.key === 'z' || e.key === 'Z') {
+        e.preventDefault();
+        setUI({ zenMode: !zen });
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [zen]);
 
   return (
-    <ThemeContext.Provider value={theme}>
-      <ClockContext.Provider value={clock}>
-        <Background />
-        <div className="flex min-h-screen flex-col lg:h-screen lg:overflow-y-auto">
-          <Header />
-          <Greeting />
-          <Dashboard />
-        </div>
-        <TaskEditor />
-        <EventEditor />
-        <HabitDialog />
-        <AnalyticsDialog />
-        <SettingsDrawer />
-        <Toast />
-      </ClockContext.Provider>
-    </ThemeContext.Provider>
+    <>
+      <Background />
+      <div ref={main} className="flex min-h-screen flex-col" aria-hidden={zen || undefined}>
+        <Header />
+        <Greeting />
+        <Dashboard />
+      </div>
+      <TaskEditor />
+      <EventEditor />
+      <HabitDialog />
+      <AnalyticsDialog />
+      <SettingsDrawer />
+      <Celebration />
+      {zen && (
+        <Suspense fallback={null}>
+          <ZenMode />
+        </Suspense>
+      )}
+    </>
   );
 }

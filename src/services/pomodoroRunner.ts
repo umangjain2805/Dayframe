@@ -28,11 +28,11 @@ async function processOnce(adapter: StorageAdapter, notify: Notifier, now: numbe
   const state = normalizeKey('pomodoro', raw.pomodoro);
   if (!isDue(state, now)) return null;
 
-  const { next, finished, focusMinutes } = completePhase(state, settings.pomodoro, now);
+  const { next, finished, focusMinutes, deep } = completePhase(state, settings.pomodoro, now);
   const patch: Record<string, unknown> = { pomodoro: next };
   if (finished === 'focus') {
     const stats = normalizeKey('stats', raw.stats);
-    const session: FocusSession = { id: uid('f'), completedAt: state.endsAt ?? now, minutes: focusMinutes };
+    const session: FocusSession = { id: uid('f'), completedAt: state.endsAt ?? now, minutes: focusMinutes, deep };
     patch.stats = { ...stats, focusSessions: [...stats.focusSessions, session] };
   }
   await adapter.set(patch);
@@ -40,7 +40,7 @@ async function processOnce(adapter: StorageAdapter, notify: Notifier, now: numbe
   // Skip stale notifications (e.g. the browser was closed when the timer ended).
   const late = now - (state.endsAt ?? now);
   if (settings.pomodoro.notifications && late < 2 * 60_000) {
-    const { title, message } = completionMessage(finished, next);
+    const { title, message } = completionMessage(finished, next, deep);
     notify(title, message);
   }
   return next;

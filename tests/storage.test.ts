@@ -39,7 +39,7 @@ describe('normalization', () => {
 describe('import / export', () => {
   it('round-trips data and excludes the device-local timer', () => {
     const data = defaultData();
-    data.tasks = [{ id: 't', title: 'Task', priority: 'high', dueDate: '2026-12-29', dueTime: '22:00', completed: false, completedAt: null, order: 0, createdAt: 1, templateId: null, carriedFrom: null, carryDismissed: false }];
+    data.tasks = [{ id: 't', title: 'Task', priority: 'high', dueDate: '2026-12-29', dueTime: '22:00', completed: false, completedAt: null, order: 0, createdAt: 1, templateId: null, carriedFrom: null, carryDismissed: false, mandatory: true, link: null }];
     data.settings.userName = 'Someone';
     const file = buildExport(data, new Date('2026-12-29T00:00:00Z'));
     expect(file.data).not.toHaveProperty('pomodoro');
@@ -65,7 +65,7 @@ describe('store sync', () => {
     const adapter = memoryAdapter({});
     await initStore(adapter);
     expect(adapter.data.settings).toBeDefined();
-    expect(adapter.data.schemaVersion).toBe(1);
+    expect(adapter.data.schemaVersion).toBe(2);
 
     // Local write: in-memory state updates immediately and the echo is ignored.
     setKey('settings', (s) => ({ ...s, userName: 'A' }));

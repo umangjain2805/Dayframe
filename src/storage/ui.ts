@@ -9,8 +9,12 @@ export interface UIState {
   settingsSection: string | null;
   analyticsOpen: boolean;
   habitId: string | 'new' | null;
+  /** Dashboard edit-layout mode. */
   arrangeMode: boolean;
+  zenMode: boolean;
   toast: { id: number; message: string; tone: 'info' | 'error' } | null;
+  /** A milestone being celebrated (subtle, auto-dismissed). */
+  celebration: { id: string; title: string; description: string } | null;
 }
 
 let ui: UIState = {
@@ -21,7 +25,9 @@ let ui: UIState = {
   analyticsOpen: false,
   habitId: null,
   arrangeMode: false,
+  zenMode: false,
   toast: null,
+  celebration: null,
 };
 const listeners = new Set<() => void>();
 
@@ -39,6 +45,13 @@ export function toast(message: string, tone: 'info' | 'error' = 'info') {
   setUI({ toast: { id: Date.now(), message, tone } });
   window.clearTimeout(toastTimer);
   toastTimer = window.setTimeout(() => setUI({ toast: null }), 3500);
+}
+
+let celebrateTimer: number | undefined;
+export function celebrate(c: NonNullable<UIState['celebration']>) {
+  setUI({ celebration: c });
+  window.clearTimeout(celebrateTimer);
+  celebrateTimer = window.setTimeout(() => setUI({ celebration: null }), 6000);
 }
 
 export function useUI<T>(select: (s: UIState) => T): T {

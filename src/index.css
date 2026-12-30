@@ -19,6 +19,7 @@
   --p-med: 240 180 80;
   --p-low: 116 222 176;
   --shadow: 0 1px 0 rgb(255 255 255 / 0.02) inset, 0 10px 30px -18px rgb(0 0 0 / 0.6);
+  --card-alpha: 1;
   color-scheme: dark;
 }
 
@@ -81,8 +82,25 @@ dialog::backdrop {
 
 @layer components {
   .card {
-    @apply relative flex flex-col rounded-card border border-line bg-card;
+    @apply relative flex flex-col rounded-card border border-line;
+    background: rgb(var(--surface) / var(--card-alpha, 1));
     box-shadow: var(--shadow);
+  }
+  /* Translucent cards blur what's behind them so text stays readable on wallpapers. */
+  .translucent .card {
+    backdrop-filter: blur(14px) saturate(1.1);
+  }
+  .panel {
+    @apply rounded-xl border border-line bg-elev/40;
+  }
+  .chip {
+    @apply inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-medium;
+  }
+  .nav-link {
+    @apply flex items-center gap-2.5 rounded-lg px-3 py-2 text-sm text-muted transition-colors hover:bg-elev hover:text-ink;
+  }
+  .nav-link[aria-current='page'] {
+    @apply bg-accent/10 text-accent-ink;
   }
   .card-title {
     @apply text-[1.3rem] font-semibold tracking-[-0.01em] text-ink;
@@ -115,11 +133,27 @@ dialog::backdrop {
   }
 }
 
-@media (prefers-reduced-motion: reduce) {
-  *,
-  *::before,
-  *::after {
-    transition-duration: 0.01ms !important;
-    animation-duration: 0.01ms !important;
-  }
+/* Micro-animations (disabled by the reduced-motion setting or the OS preference). */
+@keyframes df-rise {
+  from { opacity: 0; transform: translateY(6px); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes df-fade {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+@keyframes df-glow {
+  0%, 100% { box-shadow: 0 0 0 0 rgb(var(--accent) / 0); }
+  50% { box-shadow: 0 0 0 6px rgb(var(--accent) / 0.18); }
+}
+.animate-rise { animation: df-rise 0.35s cubic-bezier(0.2, 0.7, 0.2, 1) both; }
+.animate-fade { animation: df-fade 0.3s ease-out both; }
+.animate-glow { animation: df-glow 1.6s ease-in-out 2; }
+
+.reduce-motion *,
+.reduce-motion *::before,
+.reduce-motion *::after {
+  transition-duration: 0.01ms !important;
+  animation-duration: 0.01ms !important;
+  animation-iteration-count: 1 !important;
 }

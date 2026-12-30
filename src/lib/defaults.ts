@@ -1,9 +1,19 @@
-import type { AppData, Habit, Note, PomodoroSettings, QuickLink, Settings } from '../types';
+import type { AppData, Appearance, Habit, Note, PomodoroSettings, QuickLink, ScreenTimeSettings, Settings } from '../types';
 import { cloneLayout, DEFAULT_LAYOUT } from './layout';
+import { DEFAULT_HIDDEN, defaultGrid } from './grid';
 import { idleState } from './pomodoro';
 import { defaultWellbeing } from './wellbeing';
+import { defaultFocusSettings } from './focus';
+import { defaultLimitRules, defaultUnlockRules } from './unlock';
+import { boxOf } from './strict';
 
-export const SCHEMA_VERSION = 1;
+/**
+ * Storage schema version.
+ * 1: Dayframe 1.x.
+ * 2: Dayframe V2: grid layout, Deep Work, Task-to-Unlock, screen time, Reels, developer and
+ *    internship trackers, achievements (see lib/migrations.ts).
+ */
+export const SCHEMA_VERSION = 2;
 
 export const DEFAULT_POMODORO: PomodoroSettings = {
   focusMin: 25,
@@ -15,20 +25,43 @@ export const DEFAULT_POMODORO: PomodoroSettings = {
   notifications: true,
 };
 
+export function defaultAppearance(): Appearance {
+  return {
+    custom: { base: 'dark', bg: '#0d0f10', surface: '#15181a' },
+    blur: 0,
+    brightness: 1,
+    widgetOpacity: 1,
+    reducedMotion: 'system',
+  };
+}
+
+export function defaultScreenTime(): ScreenTimeSettings {
+  return { enabled: true, categories: {}, idleSeconds: 120, audibleCountsAsActive: true };
+}
+
 export function defaultSettings(): Settings {
   return {
     userName: 'Umang',
     theme: 'dark',
     accent: '#74deb0',
     background: { type: 'none', preset: 'aurora', dim: 0.55 },
-    hiddenWidgets: [],
+    appearance: defaultAppearance(),
+    hiddenWidgets: [...DEFAULT_HIDDEN],
     layout: cloneLayout(DEFAULT_LAYOUT),
+    grid: defaultGrid(),
     searchEngine: 'google',
     customSearchUrl: '',
     clock24h: false,
     pomodoro: { ...DEFAULT_POMODORO },
     google: { clientId: '', connected: false },
     wellbeing: defaultWellbeing(),
+    reels: defaultWellbeing(),
+    focus: defaultFocusSettings(),
+    unlock: boxOf(defaultUnlockRules()),
+    limits: boxOf(defaultLimitRules()),
+    screenTime: defaultScreenTime(),
+    heatmapCategories: ['tasks', 'coding', 'focus', 'habits'],
+    modules: { developer: true, internships: true, achievements: true, reminders: true },
   };
 }
 
@@ -67,5 +100,11 @@ export function defaultData(now = Date.now()): AppData {
     stats: { taskCompletions: {}, focusSessions: [] },
     pomodoro: idleState('focus', settings.pomodoro, 0, now),
     bgImage: null,
+    dsa: { problems: [], dailyGoal: 2, weeklyGoal: 10, log: {} },
+    learning: { roadmaps: [] },
+    projects: { items: [] },
+    internships: { apps: [], weeklyGoal: 5 },
+    achievements: { unlocked: {} },
+    allowances: [],
   };
 }

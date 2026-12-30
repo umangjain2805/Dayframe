@@ -4,6 +4,15 @@ export type DateKey = string;
 export type Priority = 'high' | 'medium' | 'low';
 export type Recurrence = 'none' | 'daily' | 'weekly';
 
+/** A daily task created from (and linked back to) a developer-tracker item. */
+export interface TaskLink {
+  kind: 'dsa' | 'project' | 'learning';
+  /** Problem id, project id or roadmap id. */
+  refId: string;
+  /** Project task id or roadmap topic id. */
+  itemId: string | null;
+}
+
 export interface Task {
   id: string;
   title: string;
@@ -21,6 +30,9 @@ export interface Task {
   carriedFrom: DateKey | null;
   /** User chose not to carry this overdue task forward. */
   carryDismissed: boolean;
+  /** Task-to-Unlock: must be done before entertainment sites unlock. */
+  mandatory: boolean;
+  link: TaskLink | null;
 }
 
 export interface RecurringTemplate {
@@ -34,6 +46,7 @@ export interface RecurringTemplate {
   startDate: DateKey;
   /** Last date an occurrence was generated for. */
   lastGenerated: DateKey;
+  mandatory: boolean;
 }
 
 export type HabitIcon =
@@ -93,6 +106,12 @@ export interface PomodoroState {
   /** Focus sessions completed since the last long break. */
   cycleCount: number;
   updatedAt: number;
+  /** Deep Work: distracting sites are blocked during this focus phase. */
+  deep: boolean;
+  /** Deep Work strict mode: the session can't be paused, reset or ended early. */
+  strict: boolean;
+  /** Set when the session was started by a focus schedule. */
+  scheduleId: string | null;
 }
 
 export interface PomodoroSettings {
@@ -109,6 +128,8 @@ export interface FocusSession {
   id: string;
   completedAt: number;
   minutes: number;
+  /** Sites were blocked during this session (Deep Work). */
+  deep: boolean;
 }
 
 export interface Stats {
@@ -117,50 +138,308 @@ export interface Stats {
   focusSessions: FocusSession[];
 }
 
-export type WidgetId = 'tasks' | 'pomodoro' | 'habits' | 'agenda' | 'notes' | 'links' | 'analytics' | 'wellbeing';
+export type WidgetId =
+  | 'tasks' | 'pomodoro' | 'habits' | 'agenda' | 'notes' | 'links' | 'analytics' | 'wellbeing'
+  | 'unlock' | 'screentime' | 'heatmap' | 'streaks' | 'dsa' | 'internships';
 
 export interface WellbeingSettings {
-  /** Shorts limiter on/off (as currently in force). */
+  /** Limiter on/off (as currently in force). */
   enabled: boolean;
   dailyLimit: number;
+  /** Daily watch-time limit in minutes; 0 = no time limit. */
+  timeLimitMin: number;
   /** Strict mode: relaxing changes only take effect the following day. */
   strict: boolean;
   /** A relaxing change scheduled by strict mode; applies from `effectiveDate`. */
-  pending: { enabled: boolean; dailyLimit: number; strict: boolean; effectiveDate: DateKey } | null;
+  pending: { enabled: boolean; dailyLimit: number; timeLimitMin: number; strict: boolean; effectiveDate: DateKey } | null;
 }
 
 export interface ShortsDay {
-  /** Unique Shorts video ids counted on this day, in order. */
+  /** Unique video ids counted on this day, in order. */
   ids: string[];
-  /** Active Shorts playback time. */
+  /** Active playback time. */
   ms: number;
 }
 
-/** Stored under the `shorts` key. Written only by the service worker. */
+/** Stored under the `shorts` (YouTube) and `reels` (Instagram) keys. Written only by the service worker. */
 export interface ShortsUsage {
   days: Record<DateKey, ShortsDay>;
 }
 
-/** rows -> columns -> widgets */
+/** Legacy v1 layout: rows -> columns -> widgets. Kept only for migration. */
 export type Layout = WidgetId[][][];
 
-export type ThemeMode = 'dark' | 'light' | 'system';
+/** Dashboard grid item, in grid units (see lib/grid.ts). */
+export interface GridItem {
+  i: WidgetId;
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+}
+
+export type ThemeMode = 'dark' | 'light' | 'amoled' | 'system' | 'custom';
 export type SearchEngineId = 'google' | 'duckduckgo' | 'bing' | 'brave' | 'ecosia' | 'custom';
 export type BackgroundType = 'none' | 'preset' | 'image';
+
+export interface Appearance {
+  custom: { base: 'dark' | 'light'; bg: string; surface: string };
+  /** Wallpaper blur in px. */
+  blur: number;
+  /** Wallpaper brightness multiplier (CSS filter). */
+  brightness: number;
+  /** Card background opacity (0.4–1). */
+  widgetOpacity: number;
+  reducedMotion: 'system' | 'on' | 'off';
+}
+
+export interface FocusSchedule {
+  id: string;
+  label: string;
+  /** JS weekdays (0 = Sunday). */
+  days: number[];
+  start: string; // HH:mm
+  durationMin: number;
+  strict: boolean;
+  enabled: boolean;
+}
+
+export interface FocusSettings {
+  blocklist: string[];
+  /** Domains that stay reachable during focus even when a parent domain is blocked. */
+  allowlist: string[];
+  /** Block distracting sites during every Pomodoro focus phase, not only Deep Work sessions. */
+  blockDuringPomodoro: boolean;
+  defaultStrict: boolean;
+  customMin: number;
+  dailyGoalMin: number;
+  schedules: FocusSchedule[];
+}
+
+/** A setting protected by strict mode: relaxing changes are deferred to the next day. */
+export interface StrictBox<T> {
+  value: T;
+  strict: boolean;
+  pending: { value: T; strict: boolean; effectiveDate: DateKey } | null;
+}
+
+export interface UnlockRules {
+  enabled: boolean;
+  /** Entertainment domains locked until the requirements are met. */
+  sites: string[];
+  /** All of today's mandatory tasks must be completed. */
+  requireMandatory: boolean;
+  /** Minimum tasks completed today (0 = off). */
+  minTasks: number;
+  /** Minimum focus minutes today (0 = off). */
+  minFocusMin: number;
+}
+
+export interface SiteLimit {
+  domain: string;
+  minutes: number;
+}
+
+export interface SiteLimitRules {
+  enabled: boolean;
+  sites: SiteLimit[];
+}
+
+export type SiteCategory = 'productive' | 'distracting' | 'neutral';
+
+export interface ScreenTimeSettings {
+  enabled: boolean;
+  /** User overrides of the built-in site classification. */
+  categories: Record<string, SiteCategory>;
+  /** Seconds without input before the user is considered idle. */
+  idleSeconds: number;
+  /** Keep counting while idle if the tab is playing audio (videos, lectures). */
+  audibleCountsAsActive: boolean;
+}
+
+export type ActivityCategory = 'tasks' | 'coding' | 'focus' | 'habits';
+
+export interface ModuleFlags {
+  developer: boolean;
+  internships: boolean;
+  achievements: boolean;
+  /** Desktop notifications for interviews, follow-ups, deadlines and revisions. */
+  reminders: boolean;
+}
 
 export interface Settings {
   userName: string;
   theme: ThemeMode;
   accent: string;
   background: { type: BackgroundType; preset: string; dim: number };
+  appearance: Appearance;
   hiddenWidgets: WidgetId[];
+  /** Legacy (v1) layout, retained so a downgrade still finds it. */
   layout: Layout;
+  grid: GridItem[];
   searchEngine: SearchEngineId;
   customSearchUrl: string;
   clock24h: boolean;
   pomodoro: PomodoroSettings;
   google: { clientId: string; connected: boolean };
+  /** YouTube Shorts limiter. */
   wellbeing: WellbeingSettings;
+  /** Instagram Reels limiter. */
+  reels: WellbeingSettings;
+  focus: FocusSettings;
+  unlock: StrictBox<UnlockRules>;
+  limits: StrictBox<SiteLimitRules>;
+  screenTime: ScreenTimeSettings;
+  heatmapCategories: ActivityCategory[];
+  modules: ModuleFlags;
+}
+
+// --- Developer module ---------------------------------------------------------------------
+
+export type Difficulty = 'easy' | 'medium' | 'hard';
+export type ProblemStatus = 'todo' | 'attempted' | 'solved' | 'revisit';
+
+export interface Problem {
+  id: string;
+  title: string;
+  url: string;
+  platform: string;
+  difficulty: Difficulty;
+  topics: string[];
+  status: ProblemStatus;
+  notes: string;
+  solutionUrl: string;
+  createdAt: number;
+  /** Local date the problem was first solved. */
+  solvedDate: DateKey | null;
+  /** Next revision date (spaced repetition). */
+  reviewOn: DateKey | null;
+  reviewCount: number;
+}
+
+export interface DsaState {
+  problems: Problem[];
+  dailyGoal: number;
+  weeklyGoal: number;
+  /** Ids solved or revised per day; survives deletion (feeds streaks and the heatmap). */
+  log: Record<DateKey, string[]>;
+}
+
+export interface Resource {
+  id: string;
+  title: string;
+  url: string;
+}
+
+export interface Topic {
+  id: string;
+  title: string;
+  done: boolean;
+  doneDate: DateKey | null;
+  milestone: boolean;
+  notes: string;
+  resources: Resource[];
+}
+
+export interface Subject {
+  id: string;
+  title: string;
+  topics: Topic[];
+}
+
+export interface Roadmap {
+  id: string;
+  title: string;
+  description: string;
+  createdAt: number;
+  subjects: Subject[];
+}
+
+export interface LearningState {
+  roadmaps: Roadmap[];
+}
+
+export type ProjectStatus = 'planning' | 'active' | 'paused' | 'done';
+
+export interface Milestone {
+  id: string;
+  title: string;
+  due: DateKey | null;
+  done: boolean;
+}
+
+export interface ProjectTask {
+  id: string;
+  title: string;
+  done: boolean;
+  doneDate: DateKey | null;
+  due: DateKey | null;
+}
+
+export interface Project {
+  id: string;
+  name: string;
+  description: string;
+  repoUrl: string;
+  status: ProjectStatus;
+  deadline: DateKey | null;
+  createdAt: number;
+  milestones: Milestone[];
+  tasks: ProjectTask[];
+}
+
+export interface ProjectsState {
+  items: Project[];
+}
+
+// --- Internships --------------------------------------------------------------------------
+
+export type AppStatus = 'saved' | 'applied' | 'oa' | 'interview' | 'offer' | 'rejected';
+
+export interface Interview {
+  id: string;
+  date: DateKey;
+  time: string | null;
+  round: string;
+  notes: string;
+}
+
+export interface Application {
+  id: string;
+  company: string;
+  role: string;
+  location: string;
+  link: string;
+  status: AppStatus;
+  appliedDate: DateKey | null;
+  deadline: DateKey | null;
+  contactName: string;
+  contactEmail: string;
+  notes: string;
+  interviews: Interview[];
+  followUp: DateKey | null;
+  history: { status: AppStatus; at: number }[];
+  createdAt: number;
+  updatedAt: number;
+  order: number;
+}
+
+export interface InternshipsState {
+  apps: Application[];
+  weeklyGoal: number;
+}
+
+// --- Misc runtime -------------------------------------------------------------------------
+
+/** Temporary, user-requested exception to a non-strict block. */
+export interface TempAllow {
+  domain: string;
+  until: number;
+}
+
+export interface AchievementsState {
+  /** Achievement id -> epoch ms first reached. */
+  unlocked: Record<string, number>;
 }
 
 export interface AppData {
@@ -174,6 +453,12 @@ export interface AppData {
   stats: Stats;
   pomodoro: PomodoroState;
   bgImage: string | null;
+  dsa: DsaState;
+  learning: LearningState;
+  projects: ProjectsState;
+  internships: InternshipsState;
+  achievements: AchievementsState;
+  allowances: TempAllow[];
 }
 
 export type StoreKey = keyof AppData;

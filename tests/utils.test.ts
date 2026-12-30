@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { Stats } from '../src/types';
 import { normalizeLinkUrl, resolveQuery, toUrl } from '../src/lib/search';
 import { parseInline, parseMarkdown, prefixLines, toggleTodoLine, wrapSelection } from '../src/lib/markdown';
-import { ALL_WIDGETS, DEFAULT_LAYOUT, findWidget, moveWidget, moveWidgetTo, normalizeLayout, nudgeWidget } from '../src/lib/layout';
+import { DEFAULT_LAYOUT, LEGACY_WIDGETS, normalizeLayout } from '../src/lib/layout';
 import { formatMinutes, niceMax, weekSeries } from '../src/lib/analytics';
 import { accentVars, hexToRgb } from '../src/lib/color';
 
@@ -71,30 +71,14 @@ describe('markdown', () => {
   });
 });
 
-describe('layout', () => {
-  it('normalizes broken layouts and restores missing widgets', () => {
+describe('legacy (v1) layout', () => {
+  it('normalizes broken layouts and restores missing widgets (kept for migration)', () => {
     expect(normalizeLayout(null)).toEqual(DEFAULT_LAYOUT);
     const l = normalizeLayout([[['tasks', 'tasks', 'bogus'], [], []], [[], []]]);
     const all = l.flat(2);
     expect(all.filter((w) => w === 'tasks')).toHaveLength(1);
-    expect(new Set(all).size).toBe(ALL_WIDGETS.length);
+    expect(new Set(all).size).toBe(LEGACY_WIDGETS.length);
     expect(all).not.toContain('bogus');
-  });
-
-  it('moves widgets between columns and onto other widgets', () => {
-    const moved = moveWidget(DEFAULT_LAYOUT, 'notes', 0, 0);
-    expect(moved[0][0]).toEqual(['tasks', 'notes']);
-    expect(moved[0][2]).toEqual(['agenda']);
-    const swapped = moveWidgetTo(DEFAULT_LAYOUT, 'links', 'pomodoro');
-    expect(swapped[0][1]).toEqual(['links', 'pomodoro', 'habits']);
-    const down = moveWidgetTo(DEFAULT_LAYOUT, 'pomodoro', 'habits');
-    expect(down[0][1]).toEqual(['habits', 'pomodoro']);
-  });
-
-  it('nudges with the keyboard', () => {
-    expect(nudgeWidget(DEFAULT_LAYOUT, 'habits', 'up')[0][1]).toEqual(['habits', 'pomodoro']);
-    expect(nudgeWidget(DEFAULT_LAYOUT, 'pomodoro', 'up')).toBe(DEFAULT_LAYOUT);
-    expect(findWidget(nudgeWidget(DEFAULT_LAYOUT, 'agenda', 'right'), 'agenda')).toEqual({ row: 1, col: 0, index: 1 });
   });
 });
 
@@ -103,8 +87,8 @@ describe('analytics', () => {
     const stats: Stats = {
       taskCompletions: { '2026-12-28': ['a', 'b'], '2026-12-29': ['c'], '2026-12-20': ['old'] },
       focusSessions: [
-        { id: '1', completedAt: new Date(2026, 11, 29, 10).getTime(), minutes: 25 },
-        { id: '2', completedAt: new Date(2026, 11, 29, 11).getTime(), minutes: 25 },
+        { id: '1', completedAt: new Date(2026, 11, 29, 10).getTime(), minutes: 25, deep: false },
+        { id: '2', completedAt: new Date(2026, 11, 29, 11).getTime(), minutes: 25, deep: true },
       ],
     };
     const week = weekSeries(stats, '2026-12-29');

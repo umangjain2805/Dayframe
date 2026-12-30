@@ -1,44 +1,29 @@
 /**
- * Read-only view of Shorts usage for the dashboard. The `shorts` key is written only by the
- * service worker, so the page never writes it (no cross-context write races).
+ * Read-only views of short-video usage and screen time for the pages. These keys are
+ * written only by the service worker, so the page never writes them.
  */
-import { useSyncExternalStore } from 'react';
 import type { ShortsUsage } from '../../types';
-import { storage } from '../../storage/adapter';
 import { isExtension } from '../../lib/env';
-import { normShortsUsage, SHORTS_KEY } from '../../lib/wellbeing';
+import { isReelId, isShortId, normShortsUsage, type Platform, REELS_KEY, SHORTS_KEY } from '../../lib/wellbeing';
+import { normScreenTimeData, SCREENTIME_KEY, type ScreenTimeData } from '../../lib/screentime';
+import { useStorageValue } from '../../hooks/useStorageValue';
 
-let usage: ShortsUsage = { days: {} };
-let started = false;
-const listeners = new Set<() => void>();
-const emit = () => listeners.forEach((l) => l());
+const normShorts = (v: unknown) => normShortsUsage(v, isShortId);
+const normReels = (v: unknown) => normShortsUsage(v, isReelId);
 
-function start() {
-  if (started) return;
-  started = true;
-  void storage.get([SHORTS_KEY]).then((raw) => {
-    usage = normShortsUsage(raw[SHORTS_KEY]);
-    emit();
-  });
-  storage.subscribe((changes) => {
-    if (!(SHORTS_KEY in changes)) return;
-    usage = normShortsUsage(changes[SHORTS_KEY].newValue);
-    emit();
-  });
+export function useShortsUsage(platform: Platform = 'youtube'): ShortsUsage {
+  return useStorageValue(platform === 'youtube' ? SHORTS_KEY : REELS_KEY, platform === 'youtube' ? normShorts : normReels);
 }
 
-export function useShortsUsage(): ShortsUsage {
-  return useSyncExternalStore(
-    (l) => {
-      start();
-      listeners.add(l);
-      return () => listeners.delete(l);
-    },
-    () => usage,
-  );
+export function useScreenTime(): ScreenTimeData {
+  return useStorageValue(SCREENTIME_KEY, normScreenTimeData);
 }
 
-/** Asks the service worker to drop history (today's count is always kept). */
+/** Asks the service worker to drop Shorts/Reels history (today's counts are always kept). */
 export async function clearShortsHistory(): Promise<void> {
   if (isExtension) await chrome.runtime.sendMessage({ type: 'shorts:clear-history' });
+}
+
+export async function clearScreenTimeHistory(): Promise<void> {
+  if (isExtension) await chrome.runtime.sendMessage({ type: 'screentime:clear-history' });
 }

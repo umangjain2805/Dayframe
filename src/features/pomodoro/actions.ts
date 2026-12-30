@@ -1,12 +1,27 @@
 import type { PomodoroPhase, PomodoroSettings } from '../../types';
 import { getState, setKey, setMany } from '../../storage/store';
-import { applySettings, completePhase, completionMessage, isDue, pause, reset, selectPhase, start } from '../../lib/pomodoro';
+import { applySettings, completePhase, completionMessage, endDeepWork, isDue, isLocked, pause, reset, selectPhase, start, startDeepWork } from '../../lib/pomodoro';
+import { toast } from '../../storage/ui';
 import { isExtension } from '../../lib/env';
 import { uid } from '../../lib/id';
 
 export function startTimer() {
   ensureNotificationPermission();
   setKey('pomodoro', (s) => start(s, Date.now()));
+}
+
+/** Starts a Deep Work session (focus phase with distracting sites blocked). */
+export function startDeep(minutes: number, strict: boolean) {
+  ensureNotificationPermission();
+  const cur = getState().pomodoro;
+  if (isLocked(cur)) return toast('A strict Deep Work session is already running.');
+  setKey('pomodoro', (s) => startDeepWork(s, { minutes, strict }, Date.now()));
+  toast(strict ? `Strict deep work: ${minutes} min. Sites stay blocked until it ends.` : `Deep work started: ${minutes} min.`);
+}
+
+export function endDeep() {
+  const settings = getState().settings.pomodoro;
+  setKey('pomodoro', (s) => endDeepWork(s, settings, Date.now()));
 }
 
 export function pauseTimer() {
@@ -54,14 +69,14 @@ function completeLocally() {
   const s = getState();
   const now = Date.now();
   if (!isDue(s.pomodoro, now)) return;
-  const { next, finished, focusMinutes } = completePhase(s.pomodoro, s.settings.pomodoro, now);
+  const { next, finished, focusMinutes, deep } = completePhase(s.pomodoro, s.settings.pomodoro, now);
   const stats =
     finished === 'focus'
-      ? { ...s.stats, focusSessions: [...s.stats.focusSessions, { id: uid('f'), completedAt: s.pomodoro.endsAt ?? now, minutes: focusMinutes }] }
+      ? { ...s.stats, focusSessions: [...s.stats.focusSessions, { id: uid('f'), completedAt: s.pomodoro.endsAt ?? now, minutes: focusMinutes, deep }] }
       : s.stats;
   setMany({ pomodoro: next, stats });
   if (s.settings.pomodoro.notifications && typeof Notification !== 'undefined' && Notification.permission === 'granted') {
-    const { title, message } = completionMessage(finished, next);
+    const { title, message } = completionMessage(finished, next, deep);
     new Notification(title, { body: message, icon: './icons/icon-128.png' });
   }
 }

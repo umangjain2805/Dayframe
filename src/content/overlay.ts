@@ -1,13 +1,21 @@
 /**
- * Full-screen blocking overlay shown on YouTube when the daily Shorts limit is reached.
+ * Full-screen blocking overlay shown when a daily Shorts or Reels limit is reached.
  * Rendered in a closed shadow root so YouTube's styles and scripts can't reach it, and
  * styled with Dayframe's dark tokens and the user's accent colour.
  */
 import { formatResetCountdown, nextMidnight } from '../lib/wellbeing';
 
 export interface OverlayInfo {
+  /** 'count': the daily number of videos is used up; 'time': the daily watch time is. */
+  kind: 'count' | 'time';
   count: number;
   limit: number;
+  usedMin: number;
+  limitMin: number;
+  /** 'Shorts' or 'Reels'. */
+  noun: string;
+  /** 'YouTube' or 'Instagram'. */
+  site: string;
   userName: string;
   accent: string;
 }
@@ -104,7 +112,7 @@ export class BlockOverlay {
     const changed = !this.info || JSON.stringify(this.info) !== JSON.stringify(info);
     this.info = info;
     if (!this.host) {
-      this.host = document.createElement('dayframe-shorts-block');
+      this.host = document.createElement(info.site === 'YouTube' ? 'dayframe-shorts-block' : 'dayframe-reels-block');
       this.root = this.host.attachShadow({ mode: 'closed' });
     }
     if (changed || !this.root!.childElementCount) this.render(info);
@@ -132,9 +140,12 @@ export class BlockOverlay {
     if (left > 86_390_000 || left <= 0) this.actions.onReset();
   }
 
-  private render({ count, limit, userName, accent }: OverlayInfo) {
+  private render({ kind, count, limit, usedMin, limitMin, noun, site, userName, accent }: OverlayInfo) {
     const root = this.root!;
-    const pct = Math.min(100, Math.round((count / Math.max(1, limit)) * 100));
+    const isTime = kind === 'time';
+    const used = isTime ? usedMin : count;
+    const max = isTime ? limitMin : limit;
+    const pct = Math.min(100, Math.round((used / Math.max(1, max)) * 100));
     const name = userName.trim();
     root.innerHTML = '';
     const style = document.createElement('style');
@@ -149,25 +160,28 @@ export class BlockOverlay {
     wrap.innerHTML = `
       <div class="card">
         <div class="badge">${ICON}</div>
-        <h1 id="df-title">Daily Shorts limit reached</h1>
+        <h1 id="df-title"></h1>
         <p class="sub" id="df-sub"></p>
-        <div class="progress" role="progressbar" aria-valuemin="0" aria-valuemax="${limit}" aria-valuenow="${Math.min(count, limit)}" aria-label="Shorts watched today">
+        <div class="progress" role="progressbar" aria-valuemin="0" aria-valuemax="${max}" aria-valuenow="${Math.min(used, max)}" aria-label="Used today">
           <div class="bar" style="width:${pct}%"></div>
         </div>
-        <div class="meta"><span>0</span><span>${limit} Shorts</span></div>
+        <div class="meta"><span>0</span><span class="max"></span></div>
         <div class="reset"><span>Your allowance resets in</span><time aria-live="off">--:--:--</time></div>
         <p class="goal"></p>
         <div class="actions">
           <button type="button" class="primary">Open Dayframe dashboard</button>
-          <button type="button" class="ghost">Continue to regular YouTube</button>
+          <button type="button" class="ghost"></button>
         </div>
       </div>`;
-    // User-controlled text is set via textContent, never HTML.
+    // All text is set via textContent, never HTML.
+    wrap.querySelector('#df-title')!.textContent = isTime ? `Daily ${noun} time limit reached` : `Daily ${noun} limit reached`;
+    wrap.querySelector('.max')!.textContent = isTime ? `${limitMin} min` : `${limit} ${noun}`;
+    wrap.querySelector('.ghost')!.textContent = site === 'YouTube' ? 'Continue to regular YouTube' : `Continue to ${site}`;
     const sub = wrap.querySelector('.sub')!;
     sub.append("You've watched ");
     const b = document.createElement('b');
-    b.textContent = `${count} of ${limit}`;
-    sub.append(b, ' Shorts today.');
+    b.textContent = isTime ? `${usedMin} of ${limitMin} minutes` : `${count} of ${limit}`;
+    sub.append(b, isTime ? ` of ${noun} today.` : ` ${noun} today.`);
     wrap.querySelector('.goal')!.textContent = name ? `Time to focus on your goals, ${name}!` : 'Time to focus on your goals!';
     wrap.querySelector('.primary')!.addEventListener('click', () => this.actions.openDashboard());
     wrap.querySelector('.ghost')!.addEventListener('click', () => this.actions.continueToYouTube());
