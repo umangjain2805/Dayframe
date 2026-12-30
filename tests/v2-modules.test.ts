@@ -229,3 +229,19 @@ describe('activity, heatmap, streaks and achievements', () => {
     expect(roadmapProgress({ id: 'r', title: 'R', description: '', createdAt: 0, subjects: [] }).percent).toBe(0);
   });
 });
+
+import { importSheet, type SheetItem } from '../src/lib/striver';
+import sheet from '../src/data/striver-a2z.json';
+
+describe('Striver sheet import', () => {
+  const empty = { problems: [], dailyGoal: 2, weeklyGoal: 10, log: {} };
+  it('imports selected steps once and skips duplicates', () => {
+    const items = sheet as SheetItem[];
+    const a = importSheet(empty, items, ['Arrays']);
+    expect(a.added).toBeGreaterThan(20);
+    expect(a.state.problems.every((p) => p.status === 'todo' && p.topics.length > 0)).toBe(true);
+    const b = importSheet(a.state, items, ['Arrays']);
+    expect(b.added).toBe(0);
+    expect(b.skipped).toBe(a.added + a.skipped);
+  });
+});

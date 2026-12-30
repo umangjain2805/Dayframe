@@ -1,5 +1,5 @@
-import { useMemo, useState } from 'react';
-import { CalendarPlus, Code2, ExternalLink, Pencil, Plus, RotateCcw, Search, Trash2 } from 'lucide-react';
+import { useEffect, useMemo, useState } from 'react';
+import { CalendarPlus, Code2, Download, ExternalLink, Pencil, Plus, RotateCcw, Search, Trash2 } from 'lucide-react';
 import type { Difficulty, Problem, ProblemStatus } from '../../types';
 import { useStore } from '../../storage/store';
 import { useClock } from '../../hooks/useToday';
@@ -15,7 +15,9 @@ import { safeUrl } from '../../lib/normalize';
 import { activityByDate } from '../../lib/activity';
 import { activeDays, streakFrom } from '../../lib/streaks';
 import { addLinkedTask } from '../tasks/actions';
-import { createProblem, editProblem, removeProblem, revised, setGoals, setStatus } from './dsaActions';
+import { createProblem, editProblem, importStriverSheet, removeProblem, revised, setGoals, setStatus } from './dsaActions';
+import { type SheetItem, sheetSteps } from '../../lib/striver';
+import { toast } from '../../storage/ui';
 
 const DIFF_CLASS: Record<Difficulty, string> = { easy: 'text-low bg-low/10', medium: 'text-med bg-med/10', hard: 'text-high bg-high/10' };
 
@@ -27,6 +29,7 @@ export function DsaPage() {
   const habits = useStore('habits');
   const { today } = useClock();
   const [editing, setEditing] = useState<Problem | 'new' | null>(null);
+  const [importing, setImporting] = useState(false);
   const [deleting, setDeleting] = useState<Problem | null>(null);
   const [query, setQuery] = useState('');
   const [status, setStatusFilter] = useState<ProblemStatus | 'all'>('all');
@@ -55,9 +58,14 @@ export function DsaPage() {
         title="DSA tracker"
         subtitle="Log problems, revise them on a spaced schedule (3, 7, 21, 60 days) and track goals by topic."
         actions={
-          <button type="button" className="btn-primary" onClick={() => setEditing('new')}>
-            <Plus size={16} /> Add problem
-          </button>
+          <>
+            <button type="button" className="btn-ghost" onClick={() => setImporting(true)}>
+              <Download size={16} /> Import Striver A2Z
+            </button>
+            <button type="button" className="btn-primary" onClick={() => setEditing('new')}>
+              <Plus size={16} /> Add problem
+            </button>
+          </>
         }
       />
       <div className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-6">
@@ -236,6 +244,7 @@ export function DsaPage() {
           </div>
         )}
       </Panel>
+      {importing && <SheetImporter onClose={() => setImporting(false)} />}
       {editing && <ProblemEditor problem={editing === 'new' ? null : editing} onClose={() => setEditing(null)} />}
       <ConfirmDialog
         open={!!deleting}
@@ -357,6 +366,73 @@ function ProblemEditor({ problem, onClose }: { problem: Problem | null; onClose:
         </Field>
         {error && <p className="text-sm text-high">{error}</p>}
       </form>
+    </Modal>
+  );
+}
+
+/** Imports Striver's A2Z sheet (bundled with the extension, no network) as "To do" problems. */
+function SheetImporter({ onClose }: { onClose: () => void }) {
+  const [items, setItems] = useState<SheetItem[] | null>(null);
+  const [picked, setPicked] = useState<string[]>([]);
+  useEffect(() => {
+    void import('../../data/striver-a2z.json').then((m) => {
+      const data = m.default as SheetItem[];
+      setItems(data);
+      setPicked([...new Set(data.map((i) => i.step))]);
+    });
+  }, []);
+  const steps = items ? sheetSteps(items) : [];
+  const total = steps.filter((s) => picked.includes(s.step)).reduce((n, s) => n + s.count, 0);
+  const toggle = (step: string) => setPicked((p) => (p.includes(step) ? p.filter((x) => x !== step) : [...p, step]));
+  const run = () => {
+    if (!items) return;
+    const r = importStriverSheet(items, picked);
+    toast(`Added ${r.added} problems${r.skipped ? `, skipped ${r.skipped} already tracked` : ''}.`);
+    onClose();
+  };
+  return (
+    <Modal
+      open
+      onClose={onClose}
+      title="Import Striver's A2Z sheet"
+      width="max-w-lg"
+      footer={
+        <>
+          <button type="button" className="btn-ghost" onClick={onClose}>
+            Cancel
+          </button>
+          <button type="button" className="btn-primary" disabled={!total} onClick={run}>
+            Add {total} problems
+          </button>
+        </>
+      }
+    >
+      <p className="mb-3 text-sm text-muted">Problems are added as "To do" with their topic, difficulty and LeetCode link. Anything you already track is skipped.</p>
+      {!items ? (
+        <p className="text-sm text-faint">Loading…</p>
+      ) : (
+        <>
+          <div className="mb-2 flex gap-2 text-xs">
+            <button type="button" className="btn-ghost h-7 px-2" onClick={() => setPicked(steps.map((s) => s.step))}>
+              Select all
+            </button>
+            <button type="button" className="btn-ghost h-7 px-2" onClick={() => setPicked([])}>
+              Clear
+            </button>
+          </div>
+          <ul className="grid max-h-[320px] grid-cols-1 gap-1 overflow-y-auto sm:grid-cols-2">
+            {steps.map((s) => (
+              <li key={s.step}>
+                <label className="flex cursor-pointer items-center gap-2 rounded-lg px-2 py-1.5 text-sm hover:bg-elev/50">
+                  <input type="checkbox" checked={picked.includes(s.step)} onChange={() => toggle(s.step)} />
+                  <span className="min-w-0 flex-1 truncate">{s.step}</span>
+                  <span className="text-xs tabular-nums text-faint">{s.count}</span>
+                </label>
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
     </Modal>
   );
 }
