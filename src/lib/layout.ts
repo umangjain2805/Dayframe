@@ -1,6 +1,6 @@
 import type { Layout, WidgetId } from '../types';
 
-export const ALL_WIDGETS: WidgetId[] = ['tasks', 'pomodoro', 'habits', 'agenda', 'notes', 'links', 'analytics'];
+export const ALL_WIDGETS: WidgetId[] = ['tasks', 'pomodoro', 'habits', 'agenda', 'notes', 'links', 'analytics', 'wellbeing'];
 
 export const WIDGET_LABELS: Record<WidgetId, string> = {
   tasks: "Today's tasks",
@@ -10,18 +10,19 @@ export const WIDGET_LABELS: Record<WidgetId, string> = {
   notes: 'Quick notes',
   links: 'Quick links',
   analytics: 'Weekly productivity',
+  wellbeing: 'Digital wellbeing',
 };
 
-/** Matches the reference: 3 columns on top, 2 on the bottom. */
+/** 3 columns on top, 3 on the bottom (the wellbeing column is compact). */
 export const DEFAULT_LAYOUT: Layout = [
   [['tasks'], ['pomodoro', 'habits'], ['agenda', 'notes']],
-  [['links'], ['analytics']],
+  [['links'], ['analytics'], ['wellbeing']],
 ];
 
 /** Relative column widths per row, by column index. */
 export const COLUMN_WEIGHTS: number[][] = [
   [1.22, 1, 0.89],
-  [0.95, 1],
+  [1.2, 1, 0.66],
 ];
 
 /** Relative heights of widgets sharing a column. */
@@ -33,6 +34,7 @@ export const WIDGET_WEIGHTS: Record<WidgetId, number> = {
   notes: 1,
   links: 1,
   analytics: 1,
+  wellbeing: 1,
 };
 
 export const ROW_WEIGHTS = [2.55, 1];

@@ -2,12 +2,37 @@
   "manifest_version": 3,
   "name": "Dayframe",
   "short_name": "Dayframe",
-  "version": "1.0.0",
-  "description": "A calm, offline-first productivity dashboard for your New Tab: tasks, focus timer, habits, agenda, notes and links.",
-  "chrome_url_overrides": { "newtab": "index.html" },
-  "background": { "service_worker": "background.js", "type": "module" },
-  "permissions": ["storage", "alarms", "notifications", "favicon"],
-  "optional_permissions": ["identity"],
+  "version": "1.1.0",
+  "description": "A calm, offline-first productivity dashboard for your New Tab: tasks, focus timer, habits, agenda, notes, links and a YouTube Shorts limiter.",
+  "chrome_url_overrides": {
+    "newtab": "index.html"
+  },
+  "background": {
+    "service_worker": "background.js",
+    "type": "module"
+  },
+  "permissions": [
+    "storage",
+    "alarms",
+    "notifications",
+    "favicon"
+  ],
+  "optional_permissions": [
+    "identity"
+  ],
+  "content_scripts": [
+    {
+      "matches": [
+        "https://www.youtube.com/*",
+        "https://m.youtube.com/*"
+      ],
+      "js": [
+        "content-youtube.js"
+      ],
+      "run_at": "document_start",
+      "all_frames": false
+    }
+  ],
   "icons": {
     "16": "icons/icon-16.png",
     "32": "icons/icon-32.png",
@@ -16,7 +41,10 @@
   },
   "action": {
     "default_title": "Open Dayframe",
-    "default_icon": { "16": "icons/icon-16.png", "32": "icons/icon-32.png" }
+    "default_icon": {
+      "16": "icons/icon-16.png",
+      "32": "icons/icon-32.png"
+    }
   },
   "content_security_policy": {
     "extension_pages": "script-src 'self'; object-src 'self'"

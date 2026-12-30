@@ -1,18 +1,19 @@
 {
   "name": "dayframe",
   "private": true,
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "Dayframe: a personal productivity New Tab dashboard for Brave, Chrome and Edge.",
   "type": "module",
   "scripts": {
     "dev": "vite",
     "icons": "node scripts/generate-icons.mjs",
-    "build": "npm run icons && tsc --noEmit && vite build",
+    "build": "npm run icons && tsc --noEmit && vite build && vite build -c vite.content.config.ts",
     "typecheck": "tsc --noEmit",
     "lint": "eslint .",
     "test": "vitest run",
     "test:watch": "vitest",
-    "check": "npm run lint && npm run typecheck && npm run test && npm run build"
+    "check": "npm run lint && npm run typecheck && npm run test && npm run build && npm run test:e2e",
+    "test:e2e": "node scripts/e2e-shorts.mjs"
   },
   "dependencies": {
     "@fontsource-variable/inter": "^5.1.1",

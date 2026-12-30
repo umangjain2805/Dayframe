@@ -2,9 +2,9 @@
 
 A calm, offline-first productivity dashboard that replaces the New Tab page in **Brave**, **Chrome** and **Microsoft Edge**.
 
-Tasks · Pomodoro focus timer · Habit tracker · Today's agenda · Quick notes · Quick links · Weekly analytics · Web search
+Tasks · Pomodoro focus timer · Habit tracker · Today's agenda · Quick notes · Quick links · Weekly analytics · Web search · **Digital wellbeing (YouTube Shorts limiter)**
 
-Everything is stored locally in your browser (`chrome.storage.local`). There is no backend, no account, no analytics or tracking, and no network requests unless you explicitly connect Google Calendar.
+Everything is stored locally in your browser (`chrome.storage.local`). There is no backend, no account, no analytics or tracking, and no network requests unless you explicitly connect Google Calendar. The Shorts limiter runs entirely on your device too.
 
 ---
 
@@ -39,7 +39,8 @@ Other scripts:
 | `npm test` | Unit tests (Vitest) |
 | `npm run lint` | ESLint |
 | `npm run typecheck` | TypeScript, no emit |
-| `npm run check` | Lint + typecheck + tests + build |
+| `npm run test:e2e` | Browser integration tests (Brave/Chromium; needs a built `dist/` and `openssl`) |
+| `npm run check` | Lint + typecheck + unit tests + build + browser tests |
 
 ## Features
 
@@ -59,11 +60,35 @@ Other scripts:
 
 **Search:** type a query to search, or a URL or domain (e.g. `github.com`, `localhost:3000`) to go there directly. Press `/` to focus the search bar. The engine (Google, DuckDuckGo, Bing, Brave Search, Ecosia, or a custom URL with `%s`) is set in Settings.
 
-**Settings (gear icon):** name, dark/light/system theme, accent colour (presets or custom), background (plain, gradient presets, or your own photo with dimming), widget show/hide, **Arrange layout**, 12/24-hour clock, timer settings, Google Calendar, **Export/Import JSON**, **Reset settings** and **Erase all data** (both ask for confirmation).
+**Settings (gear icon):** name, dark/light/system theme, accent colour (presets or custom), background (plain, gradient presets, or your own photo with dimming), widget show/hide, **Arrange layout**, 12/24-hour clock, timer settings, **Digital wellbeing**, Google Calendar, **Export/Import JSON**, **Reset settings** and **Erase all data** (both ask for confirmation).
+
+**Digital wellbeing:** a compact widget showing Shorts watched today, the remaining allowance, a progress bar, time spent on Shorts, this week's per-day chart and whether the limiter is on (🔒 = strict mode). The ⚙ button opens its settings. See [YouTube Shorts limiter](#youtube-shorts-limiter) below.
 
 **Arrange layout:** drag any widget onto another widget or into an empty column. In arrange mode, each widget also has arrow buttons for keyboard users. The layout saves automatically.
 
 **Cross-tab sync:** every open Dayframe tab updates live via `chrome.storage.onChanged`.
+
+## YouTube Shorts limiter
+
+Dayframe limits how many YouTube Shorts you watch per day (default **10**). It works in Brave, Chrome and Edge on `www.youtube.com` and `m.youtube.com`.
+
+How it counts:
+- Each Short is identified by its video id (`/shorts/<id>`). A Short counts after **3 seconds of active playback**: playing, in a visible tab, not paused. Quick swipes past a Short don't count.
+- Each Short counts **once per day**. Refreshing, looping, replaying, going back to it or opening it in another tab doesn't count it again. Shorts you already watched today stay watchable.
+- The first 10 Shorts play normally. The 11th, and every new Short after it, is blocked. The video is paused, autoplay is stopped, and scrolling and keyboard swipes are swallowed. A full-screen overlay shows your count, a progress bar, a countdown to midnight and two buttons: **Open Dayframe dashboard** and **Continue to regular YouTube**. There is no bypass button.
+- All open YouTube tabs share one allowance and update instantly. Direct Shorts links are handled, as is YouTube's in-page (SPA) navigation and infinite scroll.
+- Regular videos (`/watch`), the home page, search, channels and everything else on YouTube are never touched.
+- The allowance resets at **local midnight**. Counts are stored per local calendar date, so nothing needs to run at midnight. An open overlay disappears on its own when the day rolls over.
+
+**Settings → Digital wellbeing:**
+- **Limit YouTube Shorts:** turn the limiter on or off. Shorts are still tracked while it's off, so your history stays complete.
+- **Daily Shorts limit:** 1–200.
+- **Strict mode:** changes that make the limit stricter (lowering it, turning the limiter on) apply immediately. Changes that relax it (raising the limit, turning the limiter off, leaving strict mode) are scheduled for the next day, and the pending change is shown. *Reset settings*, *Import JSON* and *Erase all data* follow the same rules, so they can't be used to skip the limit.
+- **View Shorts history:** daily (last 14 days: count and time) and weekly (last 8 weeks: total and average per day). History is kept for 120 days.
+
+How it works: a small content script (`content-youtube.js`, about 15 KB, no React) watches the URL and the active `<video>`, and only samples playback while a Short is on screen in a visible tab. It reports watched Shorts to the service worker. The service worker is the only writer of the `shorts` storage key, and it serializes every update through one queue. That means concurrent reports from several tabs can never double-count or overshoot the limit. Everything lives in `chrome.storage.local`, so browser restarts, closed tabs and page refreshes keep the allowance. Nothing leaves your device.
+
+After updating from an earlier version, reload any YouTube tabs that were already open so the content script is injected into them.
 
 ## Google Calendar (optional)
 
@@ -89,8 +114,9 @@ Notes:
 | `notifications` | Tell you when a focus session or break ends |
 | `favicon` | Show site icons from the browser's local favicon cache |
 | `identity` *(optional)* | Requested only if you connect Google Calendar |
+| Content script on `https://www.youtube.com/*`, `https://m.youtube.com/*` | The Shorts limiter. The browser shows this as *"Read and change your data on www.youtube.com and m.youtube.com"*. It reads only the page URL and video playback state, and talks only to Dayframe's own service worker. |
 
-There are no host permissions and no content scripts. The New Tab override uses `chrome_url_overrides`.
+There are no other host permissions, no `tabs` permission and no remote code. The New Tab override uses `chrome_url_overrides`.
 
 ## Project structure
 
@@ -100,11 +126,17 @@ scripts/generate-icons.mjs    Dependency-free PNG icon generator
 src/
   main.tsx, App.tsx           Bootstrap, theme, clock, day rollover
   types.ts                    Shared TypeScript interfaces
+  content/                    YouTube content script (plain TS, built as one IIFE)
+    youtube.ts                SPA navigation, enforcement, storage sync
+    tracker.ts                Pure playback tracker (3 s rule, watch-time flushing)
+    overlay.ts                Shadow-DOM blocking screen
   lib/                        Pure, tested business logic
     tasks.ts                  CRUD, ordering, recurrence, carry-forward, progress
     habits.ts                 Toggling, streaks, completion rates
     pomodoro.ts               Timestamp-based timer state machine
     analytics.ts              Daily/weekly series from the activity log
+    wellbeing.ts              Shorts limit, counting, strict mode, history
+    messages.ts               Content script <-> service worker messages
     search.ts                 URL detection, search engines, link validation
     markdown.ts               Safe markdown subset (AST, no innerHTML)
     layout.ts                 Widget layout model + move operations
@@ -117,16 +149,49 @@ src/
     ui.ts                     Ephemeral UI state (dialogs, arrange mode, toasts)
   services/
     pomodoroRunner.ts         Exactly-once phase completion (service worker + dev)
+    shortsCoordinator.ts      Serialized, single-writer Shorts counting (service worker)
     googleCalendar.ts         OAuth via launchWebAuthFlow + Calendar API
-  background/service-worker.ts  Alarms, notifications, completion
+  background/service-worker.ts  Alarms, notifications, completion, Shorts coordination
   components/                 Layout (header, greeting, dashboard grid) + UI primitives
-  features/                   One folder per widget (tasks, pomodoro, habits, agenda, notes, links, analytics, settings)
+  features/                   One folder per widget (tasks, pomodoro, habits, agenda, notes, links, analytics, wellbeing, settings)
 tests/                        Vitest unit tests
+scripts/e2e-shorts.mjs        Dependency-free browser integration test (DevTools protocol)
+vite.content.config.ts        Separate IIFE build for the content script
 ```
 
 ## Testing
 
-- **Unit tests** (`npm test`): 53 tests covering tasks (ordering, recurrence idempotency, carry-forward, completion log), habits and streaks, date maths, the Pomodoro state machine, the exactly-once service-worker completion runner, search/URL detection, the markdown parser and editing helpers, layout moves, analytics series, colour contrast, data normalization, import/export validation and store cross-tab sync.
+- **Unit tests** (`npm test`): 74 tests. The 21 Digital Wellbeing tests cover:
+  - Shorts URL detection
+  - allowing 10 Shorts and blocking the 11th
+  - duplicate and replay handling
+  - midnight reset
+  - strict-mode rules, including protection against reset/import bypass
+  - migration of existing settings and layouts
+  - the service-worker coordinator under 70 concurrent multi-tab reports
+  - persistence across worker and browser restarts
+  - watch-time validation
+  - the playback tracker: the 3 s rule, quick swipes, loops, refreshes and sleep gaps
+
+  The original 53 tests cover tasks (ordering, recurrence idempotency, carry-forward, completion log), habits and streaks, date maths, the Pomodoro state machine, the exactly-once service-worker completion runner, search/URL detection, the markdown parser and editing helpers, layout moves, analytics series, colour contrast, data normalization, import/export validation and store cross-tab sync.
+- **Browser integration** (`npm run test:e2e`): launches Brave (or Chromium) headless with `dist/` loaded. It maps `www.youtube.com` to a local HTTPS server that mimics YouTube's Shorts SPA: a playing video, `pushState` + `yt-navigate-finish` navigation and silent `replaceState` scrolling. It drives the browser over the DevTools protocol using Node's built-in WebSocket, with no npm dependencies. There are 15 scenarios:
+  - a regular video is untouched
+  - a direct link counts after 3 s, not before
+  - quick swipes are ignored
+  - refresh, replay and back-navigation don't double count
+  - consecutive scrolling
+  - two windows share one allowance
+  - the 11th Short is blocked and paused, `play()` is undone and ArrowDown is swallowed
+  - other tabs and new direct links are blocked
+  - the overlay text has no bypass, and the *Continue* button works
+  - the *Open dashboard* button works
+  - regular videos still play after the limit
+  - browser restart
+  - midnight rollover unblocks open tabs
+  - strict mode via the real settings UI, including *Reset settings*
+  - the existing dashboard: all widgets render, a task can be added, no page errors
+
+  A one-off check against live youtube.com confirmed real Shorts are counted, blocking applies after the limit (including a swallowed keyboard swipe), and `/watch` videos play normally.
 - **End-to-end** (manual script, run in Brave with the built extension): New Tab override, adding a task, cross-tab sync of create and complete, analytics logging, notes autosave, URL navigation from search, and a Pomodoro session finishing through `chrome.alarms` with all Dayframe tabs closed (desktop notification and session recorded).
 
 ## Known limitations
@@ -137,4 +202,5 @@ tests/                        Vitest unit tests
 - **Google Calendar** is read-only (today's events from the primary calendar), requires your own OAuth Client ID, and the redirect URI changes if the extension folder moves. Brave supports `launchWebAuthFlow`, but Brave Shields or a strict privacy setup can block Google sign-in pop-ups; allow it if needed.
 - **Storage.** `chrome.storage.local` allows about 10 MB. Background photos are downscaled and compressed (≤ about 3.5 MB) to stay well inside it.
 - **Sync between devices** is manual (Export/Import JSON). This keeps the extension fully offline.
+- **Shorts limiter scope.** It's a self-control aid, not parental control. Removing the extension, switching browser or profile, or using a private window gets around it. You can close the private-window gap: `brave://extensions` → Dayframe → *Allow in Private*. Shorts previews that autoplay inside the home feed or search results aren't counted; only the Shorts player (`/shorts/…`) is. Watch time is measured only in visible tabs. Detection relies only on the `/shorts/<id>` URL and standard `<video>` elements, so YouTube redesigns are unlikely to break it.
 - Completed tasks older than 60 days are pruned from the task list. Their completions remain in the analytics history.

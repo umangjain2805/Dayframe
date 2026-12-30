@@ -117,7 +117,29 @@ export interface Stats {
   focusSessions: FocusSession[];
 }
 
-export type WidgetId = 'tasks' | 'pomodoro' | 'habits' | 'agenda' | 'notes' | 'links' | 'analytics';
+export type WidgetId = 'tasks' | 'pomodoro' | 'habits' | 'agenda' | 'notes' | 'links' | 'analytics' | 'wellbeing';
+
+export interface WellbeingSettings {
+  /** Shorts limiter on/off (as currently in force). */
+  enabled: boolean;
+  dailyLimit: number;
+  /** Strict mode: relaxing changes only take effect the following day. */
+  strict: boolean;
+  /** A relaxing change scheduled by strict mode; applies from `effectiveDate`. */
+  pending: { enabled: boolean; dailyLimit: number; strict: boolean; effectiveDate: DateKey } | null;
+}
+
+export interface ShortsDay {
+  /** Unique Shorts video ids counted on this day, in order. */
+  ids: string[];
+  /** Active Shorts playback time. */
+  ms: number;
+}
+
+/** Stored under the `shorts` key. Written only by the service worker. */
+export interface ShortsUsage {
+  days: Record<DateKey, ShortsDay>;
+}
 
 /** rows -> columns -> widgets */
 export type Layout = WidgetId[][][];
@@ -138,6 +160,7 @@ export interface Settings {
   clock24h: boolean;
   pomodoro: PomodoroSettings;
   google: { clientId: string; connected: boolean };
+  wellbeing: WellbeingSettings;
 }
 
 export interface AppData {

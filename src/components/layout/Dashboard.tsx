@@ -11,6 +11,7 @@ import { AgendaWidget } from '../../features/agenda/AgendaWidget';
 import { NotesWidget } from '../../features/notes/NotesWidget';
 import { LinksWidget } from '../../features/links/LinksWidget';
 import { ProductivityWidget } from '../../features/analytics/ProductivityWidget';
+import { WellbeingWidget } from '../../features/wellbeing/WellbeingWidget';
 
 const WIDGETS: Record<WidgetId, ComponentType> = {
   tasks: TasksWidget,
@@ -20,6 +21,7 @@ const WIDGETS: Record<WidgetId, ComponentType> = {
   notes: NotesWidget,
   links: LinksWidget,
   analytics: ProductivityWidget,
+  wellbeing: WellbeingWidget,
 };
 
 /** Minimum heights keep widgets usable; the page scrolls on very short screens. */
@@ -31,6 +33,7 @@ const MIN_HEIGHT: Record<WidgetId, number> = {
   notes: 170,
   links: 150,
   analytics: 186,
+  wellbeing: 186,
 };
 
 const DRAG_TYPE = 'application/x-dayframe-widget';

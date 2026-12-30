@@ -1,6 +1,7 @@
 import type { AppData, Habit, Note, PomodoroSettings, QuickLink, Settings } from '../types';
 import { cloneLayout, DEFAULT_LAYOUT } from './layout';
 import { idleState } from './pomodoro';
+import { defaultWellbeing } from './wellbeing';
 
 export const SCHEMA_VERSION = 1;
 
@@ -27,6 +28,7 @@ export function defaultSettings(): Settings {
     clock24h: false,
     pomodoro: { ...DEFAULT_POMODORO },
     google: { clientId: '', connected: false },
+    wellbeing: defaultWellbeing(),
   };
 }
 

@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { Stats } from '../src/types';
 import { normalizeLinkUrl, resolveQuery, toUrl } from '../src/lib/search';
 import { parseInline, parseMarkdown, prefixLines, toggleTodoLine, wrapSelection } from '../src/lib/markdown';
-import { DEFAULT_LAYOUT, findWidget, moveWidget, moveWidgetTo, normalizeLayout, nudgeWidget } from '../src/lib/layout';
+import { ALL_WIDGETS, DEFAULT_LAYOUT, findWidget, moveWidget, moveWidgetTo, normalizeLayout, nudgeWidget } from '../src/lib/layout';
 import { formatMinutes, niceMax, weekSeries } from '../src/lib/analytics';
 import { accentVars, hexToRgb } from '../src/lib/color';
 
@@ -77,7 +77,7 @@ describe('layout', () => {
     const l = normalizeLayout([[['tasks', 'tasks', 'bogus'], [], []], [[], []]]);
     const all = l.flat(2);
     expect(all.filter((w) => w === 'tasks')).toHaveLength(1);
-    expect(new Set(all).size).toBe(7);
+    expect(new Set(all).size).toBe(ALL_WIDGETS.length);
     expect(all).not.toContain('bogus');
   });
 

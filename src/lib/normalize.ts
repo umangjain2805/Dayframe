@@ -11,6 +11,7 @@ import { isDateKey, isTimeString } from './date';
 import { DEFAULT_POMODORO, defaultData, defaultSettings } from './defaults';
 import { ALL_WIDGETS, normalizeLayout } from './layout';
 import { normalizeLinkUrl } from './search';
+import { normWellbeing } from './wellbeing';
 
 type Obj = Record<string, unknown>;
 const isObj = (v: unknown): v is Obj => typeof v === 'object' && v !== null && !Array.isArray(v);
@@ -175,6 +176,7 @@ export function normSettings(v: unknown): Settings {
     clock24h: bool(v.clock24h, d.clock24h),
     pomodoro: normPomodoroSettings(v.pomodoro),
     google: { clientId: str(google.clientId).trim(), connected: bool(google.connected, false) },
+    wellbeing: normWellbeing(v.wellbeing),
   };
 }
 

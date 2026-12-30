@@ -15,6 +15,10 @@ import { BACKGROUND_PRESETS } from '../../lib/theme';
 import { useResolvedTheme } from '../../hooks/useTheme';
 import { disconnect, authorize, redirectUrl, requestIdentityPermission } from '../../services/googleCalendar';
 import { PomodoroSettingsDialog } from '../pomodoro/PomodoroSettingsDialog';
+import { WellbeingSettingsSection } from '../wellbeing/WellbeingSettings';
+import { clearShortsHistory } from '../wellbeing/useShortsUsage';
+import { protectWellbeing } from '../../lib/wellbeing';
+import { toDateKey } from '../../lib/date';
 
 function patchSettings(patch: Partial<Settings>) {
   setKey('settings', (s) => ({ ...s, ...patch }));
@@ -286,6 +290,10 @@ function SettingsBody() {
         <PomodoroSettingsDialog open={timerOpen} onClose={() => setTimerOpen(false)} />
       </Section>
 
+      <Section id="wellbeing" title="Digital wellbeing">
+        <WellbeingSettingsSection />
+      </Section>
+
       <Section id="integrations" title="Google Calendar (optional)">
         <GoogleSection />
       </Section>
@@ -337,7 +345,9 @@ function SettingsBody() {
         danger
         onConfirm={() => {
           if (importText?.data.ok) {
-            setMany(importText.data.data);
+            const data = { ...importText.data.data };
+            if (data.settings) data.settings = { ...data.settings, wellbeing: protectWellbeing(getState().settings.wellbeing, data.settings.wellbeing, toDateKey(new Date())) };
+            setMany(data);
             toast('Backup imported.');
           }
         }}
@@ -346,11 +356,13 @@ function SettingsBody() {
         open={confirm === 'settings'}
         onClose={() => setConfirm(null)}
         title="Reset settings?"
-        message="Theme, accent, background, layout, search and timer settings return to their defaults. Your tasks, habits, notes and history are kept."
+        message="Theme, accent, background, layout, search, timer and wellbeing settings return to their defaults (strict-mode protections still apply). Your tasks, habits, notes and history are kept."
         confirmLabel="Reset settings"
         danger
         onConfirm={() => {
-          setMany({ settings: { ...defaultSettings(), userName: settings.userName }, bgImage: null });
+          const fresh = defaultSettings();
+          const wellbeing = protectWellbeing(settings.wellbeing, fresh.wellbeing, toDateKey(new Date()));
+          setMany({ settings: { ...fresh, userName: settings.userName, wellbeing }, bgImage: null });
           toast('Settings reset.');
         }}
       />
@@ -358,11 +370,14 @@ function SettingsBody() {
         open={confirm === 'all'}
         onClose={() => setConfirm(null)}
         title="Erase all data?"
-        message="This permanently deletes all tasks, habits, events, notes, links, statistics and settings in this browser. This cannot be undone."
+        message="This permanently deletes all tasks, habits, events, notes, links, statistics, Shorts history and settings in this browser. Today's Shorts count is kept. This cannot be undone."
         confirmLabel="Erase everything"
         danger
         onConfirm={() => {
+          const wellbeing = protectWellbeing(settings.wellbeing, defaultSettings().wellbeing, toDateKey(new Date()));
           resetAll();
+          setKey('settings', (s) => ({ ...s, wellbeing }));
+          void clearShortsHistory().catch(() => undefined);
           if (isExtension) void disconnect();
           toast('All data erased.');
         }}
