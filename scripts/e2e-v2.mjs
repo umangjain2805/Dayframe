@@ -99,7 +99,7 @@ async function launch(bin, profile, ext, port) {
     '--headless=new', '--remote-debugging-port=0', `--user-data-dir=${profile}`, '--no-first-run', '--no-default-browser-check',
     '--disable-features=DisableLoadExtensionCommandLineSwitch', `--disable-extensions-except=${ext}`, `--load-extension=${ext}`,
     `--host-resolver-rules=${HOSTS.map((h) => `MAP ${h} 127.0.0.1:${port}`).join(', ')}`,
-    '--ignore-certificate-errors', '--autoplay-policy=no-user-gesture-required', '--window-size=1400,900', 'about:blank',
+    '--ignore-certificate-errors', '--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream', '--autoplay-policy=no-user-gesture-required', '--window-size=1400,900', 'about:blank',
   ];
   const proc = spawn(bin, args, { stdio: 'ignore' });
   for (let i = 0; i < 100 && !existsSync(portFile); i++) await sleep(100);
@@ -245,7 +245,7 @@ async function main() {
       await waitFor(async () => (await dash.eval(`document.querySelectorAll('[data-widget]').length`)) >= 8, { label: 'widgets' });
       assert((await h.sw(get('schemaVersion'))) === 2, 'schemaVersion should be 2');
       const s = await h.sw(get('settings'));
-      assert(s.userName === 'Umang' && s.grid.length === 14, `bad defaults: ${s.userName} ${s.grid?.length}`);
+      assert(s.userName === 'Umang' && s.grid.length === 15, `bad defaults: ${s.userName} ${s.grid?.length}`);
       const text = await dash.eval('document.body.innerText');
       assert(text.includes('Umang'), 'greeting should use Umang');
       await dash.close();
@@ -479,7 +479,7 @@ async function main() {
     await scenario('Internal pages load without errors (focus, unlock, screen time, wellbeing, DSA, learning, projects, internships, analytics, achievements)', async () => {
       const before = errors.length;
       const app = await h.openTab(`${base}/app.html#/focus`);
-      const routes = ['focus', 'unlock', 'screentime', 'wellbeing', 'dsa', 'learning', 'projects', 'internships', 'analytics', 'achievements'];
+      const routes = ['focus', 'unlock', 'screentime', 'wellbeing', 'dsa', 'learning', 'projects', 'internships', 'speak', 'analytics', 'achievements'];
       for (const r of routes) {
         await app.eval(`location.hash = '#/${r}'`);
         await waitFor(() => app.eval(`!!document.querySelector('main h1') && !document.querySelector('main [aria-busy="true"]')`), { label: `page ${r}` });
@@ -487,6 +487,75 @@ async function main() {
       }
       assert(errors.length === before, `page errors: ${errors.slice(before).join(' | ')}`);
       await app.close();
+    });
+
+    await scenario('Speak & Reflect: topic, prep, recording, notes, scores, IDB storage, 5-day auto-delete in page and worker', async () => {
+      const idb = (body) => `(async () => { const db = await new Promise((res, rej) => { const r = indexedDB.open('dayframe-speaking', 1); r.onupgradeneeded = () => r.result.createObjectStore('videos', { keyPath: 'id' }); r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); }); try { ${body} } finally { db.close(); } })()`;
+      const listVideos = idb(`return await new Promise((res) => { const q = db.transaction('videos').objectStore('videos').getAll(); q.onsuccess = () => res(q.result.map(v => ({ id: v.id, size: v.size, createdAt: v.createdAt }))); });`);
+      const countVideos = idb(`return await new Promise((res) => { db.transaction('videos').objectStore('videos').count().onsuccess = (e) => res(e.target.result); });`);
+      const backdate = (id, ms) => idb(`return await new Promise((res) => { const st = db.transaction('videos', 'readwrite').objectStore('videos'); const g = st.get('${id}'); g.onsuccess = () => { const v = g.result; v.createdAt = Date.now() - ${ms}; st.put(v).onsuccess = () => res(true); }; });`);
+      const typeInto = (selector, value) => `(() => { const i = document.querySelector(${JSON.stringify(selector)}); Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(i, ${JSON.stringify(value)}); i.dispatchEvent(new Event('input', { bubbles: true })); })()`;
+      const TOPIC = 'input[placeholder^="e.g."]';
+      const app = await h.openTab(`${base}/app.html#/speak`);
+      await waitFor(() => app.eval(`!!document.querySelector('${TOPIC}')`), { label: 'speak page' });
+      // The topic is required before anything starts.
+      await app.eval(clickText('Start preparing'));
+      await waitFor(() => app.eval(`document.body.innerText.includes('Enter what you will speak about first')`), { label: 'topic required' });
+      await app.eval(typeInto(TOPIC, 'My favourite project'));
+      await app.eval(clickText('Start preparing'));
+      await waitFor(() => app.eval(`['0:30', '0:29'].includes(document.querySelector('[data-testid=countdown]')?.textContent)`), { label: '30 s preparation' });
+      assert((await app.eval(`document.querySelector('[data-testid=active-topic]').textContent`)) === 'My favourite project', 'topic shown while preparing');
+      await app.eval(clickText('Start recording now'));
+      await waitFor(() => app.eval(`document.body.innerText.includes('REC') && document.querySelector('[data-testid=countdown]').textContent.startsWith('4:5')`), { label: 'recording with 5-minute clock' });
+      assert((await app.eval(`document.querySelector('[data-testid=active-topic]').textContent`)) === 'My favourite project', 'topic shown while recording');
+      await sleep(3500);
+      await app.eval(clickText('Stop & save'));
+      await waitFor(() => app.eval(`!!document.querySelector('video[aria-label^="Recording:"]')`), { timeout: 15000, label: 'review player' });
+      const vids = await app.eval(listVideos);
+      assert(vids.length === 1 && vids[0].size > 1000, `video stored in IndexedDB: ${JSON.stringify(vids)}`);
+      const sess = (await h.sw(get('speaking'))).sessions;
+      assert(sess.length === 1 && sess[0].topic === 'My favourite project' && sess[0].hasVideo && sess[0].durationSec >= 3 && sess[0].durationSec <= 6, `session saved: ${JSON.stringify(sess)}`);
+      assert(Math.abs(sess[0].videoExpiresAt - sess[0].createdAt - 5 * 86400000) < 1000, 'expires 5 days after creation');
+      assert(sess[0].id === vids[0].id, 'video and session share an id');
+      // Timestamped note, self-assessment, streak.
+      await app.eval(typeInto('input[aria-label="Note text"]', 'Said "he go"'));
+      await app.eval(clickText('Add at current time'));
+      await app.eval(`document.querySelector('[role=radiogroup][aria-labelledby="score-confidence"] [aria-label="4 of 5"]').click()`);
+      await app.eval(`document.querySelector('[role=radiogroup][aria-labelledby="score-eyeContact"] [aria-label="2 of 5"]').click()`);
+      await waitFor(async () => { const s = (await h.sw(get('speaking'))).sessions[0]; return s.notes.length === 1 && s.notes[0].text === 'Said "he go"' && s.scores.confidence === 4 && s.scores.eyeContact === 2; }, { label: 'notes and scores saved' });
+      assert(await app.eval(`document.body.innerText.includes('1 day')`), 'streak is 1 day');
+      // Manual deletion keeps topic, scores and notes.
+      await app.eval(clickText('Delete video'));
+      await waitFor(() => app.eval(clickText('Delete video', 'document.querySelector("dialog[open]")')), { label: 'confirm delete' });
+      await waitFor(async () => !(await h.sw(get('speaking'))).sessions[0].hasVideo && (await app.eval(countVideos)) === 0, { label: 'manual deletion' });
+      const s0 = (await h.sw(get('speaking'))).sessions[0];
+      assert(s0.topic === 'My favourite project' && s0.scores.confidence === 4 && s0.notes.length === 1, 'metadata kept after manual delete');
+      await app.close();
+
+      // Automatic deletion: a stored video older than 5 days is removed when Dayframe opens.
+      const rec = await h.openTab(`${base}/app.html#/speak`);
+      await waitFor(() => rec.eval(`!!document.querySelector('${TOPIC}')`), { label: 'speak page 2' });
+      await rec.eval(typeInto(TOPIC, 'Second topic'));
+      await rec.eval(clickText('Start preparing'));
+      await waitFor(() => rec.eval(`!!document.querySelector('[data-testid=countdown]')`), { label: 'prep 2' });
+      await rec.eval(clickText('Start recording now'));
+      await sleep(2500);
+      await rec.eval(clickText('Stop & save'));
+      await waitFor(async () => (await h.sw(get('speaking'))).sessions.length === 2, { timeout: 15000, label: 'second session' });
+      const second = (await h.sw(get('speaking'))).sessions.find((s) => s.topic === 'Second topic');
+      await rec.eval(backdate(second.id, 5 * 86400000 + 5000));
+      await rec.close();
+      const reopened = await h.openTab(`${base}/index.html`);
+      await waitFor(async () => (await h.sw(get('speaking'))).sessions.find((s) => s.id === second.id).hasVideo === false, { label: 'auto-delete on open' });
+      assert((await reopened.eval(countVideos)) === 0, 'video removed from IndexedDB');
+      const after = (await h.sw(get('speaking'))).sessions.find((s) => s.id === second.id);
+      assert(after.topic === 'Second topic' && after.videoDeletedAt > 0, 'topic kept, deletion recorded');
+
+      // The worker heartbeat cleans up too, with no speaking page involved.
+      await reopened.eval(idb(`return await new Promise((res) => { db.transaction('videos', 'readwrite').objectStore('videos').put({ id: 'sp-worker-test', blob: new Blob(['x']), mime: 'video/webm', createdAt: Date.now() - 6 * 86400000, size: 1 }).onsuccess = () => res(true); });`));
+      await reopened.close();
+      await h.sw(`chrome.alarms.create('df-tick', { when: Date.now() + 300, periodInMinutes: 1 })`);
+      await waitFor(async () => (await h.sw(countVideos)) === 0, { timeout: 15000, label: 'worker cleanup' });
     });
 
     await scenario('DSA + Internships: data entered on pages shows up in Today’s agenda and tasks', async () => {
@@ -566,7 +635,7 @@ async function main() {
       const ext2 = await h.extensionId();
       await waitFor(async () => (await h.sw(get('schemaVersion'))) === 2, { label: 'migrated', timeout: 10000 });
       const s = await h.sw(get('settings'));
-      assert(s.wellbeing.dailyLimit === 6 && s.wellbeing.timeLimitMin === 0 && s.hiddenWidgets.includes('links') && s.hiddenWidgets.includes('heatmap') && s.grid.length === 14, `settings: ${JSON.stringify(s).slice(0, 300)}`);
+      assert(s.wellbeing.dailyLimit === 6 && s.wellbeing.timeLimitMin === 0 && s.hiddenWidgets.includes('links') && s.hiddenWidgets.includes('heatmap') && s.hiddenWidgets.includes('speaking') && s.grid.length === 15, `settings: ${JSON.stringify(s).slice(0, 300)}`);
       const backup = await h.sw(get('backup:v1'));
       assert(backup?.data?.tasks?.[0]?.id === 'old1', 'backup missing');
       const dash = await h.openTab(`chrome-extension://${ext2}/index.html`);

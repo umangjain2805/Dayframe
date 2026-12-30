@@ -61,7 +61,7 @@ export function defaultSettings(): Settings {
     limits: boxOf(defaultLimitRules()),
     screenTime: defaultScreenTime(),
     heatmapCategories: ['tasks', 'coding', 'focus', 'habits'],
-    modules: { developer: true, internships: true, achievements: true, reminders: true },
+    modules: { developer: true, internships: true, speaking: true, achievements: true, reminders: true },
   };
 }
 
@@ -104,6 +104,7 @@ export function defaultData(now = Date.now()): AppData {
     learning: { roadmaps: [] },
     projects: { items: [] },
     internships: { apps: [], weeklyGoal: 5 },
+    speaking: { sessions: [] },
     achievements: { unlocked: {} },
     allowances: [],
   };

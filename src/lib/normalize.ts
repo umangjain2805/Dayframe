@@ -5,13 +5,13 @@
  */
 import type {
   AchievementsState, ActivityCategory, AgendaEvent, AppData, Application, Appearance, AppStatus, DateKey, Difficulty, DsaState,
-  FocusSchedule, FocusSession, FocusSettings, Habit, HabitIcon, InternshipsState, Interview, LearningState, Milestone, Note,
+  FocusSchedule, FocusSession, FocusSettings, Habit, HabitIcon, InternshipsState, Interview, NoteKind, SpeakingDimension, SpeakingNote, SpeakingScores, SpeakingSession, SpeakingState, LearningState, Milestone, Note,
   NotesState, PomodoroSettings, PomodoroState, Priority, Problem, ProblemStatus, Project, ProjectStatus, ProjectsState,
   ProjectTask, QuickLink, RecurringTemplate, Resource, Roadmap, ScreenTimeSettings, SearchEngineId, Settings, SiteCategory,
   SiteLimitRules, Stats, StoreKey, StrictBox, Subject, Task, TaskLink, TempAllow, ThemeMode, Topic, UnlockRules, WidgetId,
 } from '../types';
 import { isHexColor } from './color';
-import { isDateKey, isTimeString } from './date';
+import { isDateKey, isTimeString, toDateKey } from './date';
 import { DEFAULT_POMODORO, defaultAppearance, defaultData, defaultScreenTime, defaultSettings } from './defaults';
 import { ALL_WIDGETS, DEFAULT_HIDDEN, gridFromLegacy, normalizeGrid } from './grid';
 import { normalizeLayout } from './layout';
@@ -323,6 +323,7 @@ export function normSettings(v: unknown): Settings {
     modules: {
       developer: bool(modules.developer, true),
       internships: bool(modules.internships, true),
+      speaking: bool(modules.speaking, true),
       achievements: bool(modules.achievements, true),
       reminders: bool(modules.reminders, true),
     },
@@ -515,6 +516,41 @@ export function normInternships(v: unknown): InternshipsState {
   return { apps: list(v.apps, normApplication, 2000), weeklyGoal: int(v.weeklyGoal, 5, 0, 200) };
 }
 
+// --- Speak & Reflect ----------------------------------------------------------------------
+
+export const SPEAKING_DIMENSIONS: SpeakingDimension[] = ['confidence', 'fluency', 'grammar', 'clarity', 'eyeContact', 'bodyLanguage'];
+const NOTE_KINDS: NoteKind[] = ['mistake', 'improve', 'good'];
+export const VIDEO_TTL_MS = 5 * 86_400_000;
+
+function normSpeakingNote(v: unknown): SpeakingNote | null {
+  if (!isObj(v) || !id(v.id) || !str(v.text).trim()) return null;
+  return { id: v.id, at: num(v.at, 0, 0, 86_400), kind: oneOf(v.kind, NOTE_KINDS, 'improve'), text: str(v.text, '', 1000).trim() };
+}
+
+export function normSpeakingSession(v: unknown): SpeakingSession | null {
+  if (!isObj(v) || !id(v.id) || !str(v.topic).trim() || typeof v.createdAt !== 'number' || !Number.isFinite(v.createdAt)) return null;
+  const sc = isObj(v.scores) ? v.scores : {};
+  const scores = Object.fromEntries(SPEAKING_DIMENSIONS.map((k) => [k, int(sc[k], 0, 0, 5)])) as SpeakingScores;
+  const deletedAt = typeof v.videoDeletedAt === 'number' && Number.isFinite(v.videoDeletedAt) ? v.videoDeletedAt : null;
+  return {
+    id: v.id,
+    topic: str(v.topic, '', 200).trim(),
+    createdAt: v.createdAt,
+    date: isDateKey(v.date) ? v.date : toDateKey(new Date(v.createdAt)),
+    durationSec: int(v.durationSec, 0, 0, 86_400),
+    hasVideo: bool(v.hasVideo, false) && deletedAt === null,
+    videoExpiresAt: num(v.videoExpiresAt, v.createdAt + VIDEO_TTL_MS),
+    videoDeletedAt: deletedAt,
+    scores,
+    summary: str(v.summary, '', 5000),
+    notes: list(v.notes, normSpeakingNote, 500).sort((a, b) => a.at - b.at),
+  };
+}
+
+export function normSpeaking(v: unknown): SpeakingState {
+  return { sessions: isObj(v) ? list(v.sessions, normSpeakingSession, 1000) : [] };
+}
+
 function normAchievements(v: unknown): AchievementsState {
   const unlocked: Record<string, number> = {};
   if (isObj(v) && isObj(v.unlocked))
@@ -551,6 +587,7 @@ export function normalizeKey<K extends StoreKey>(key: K, value: unknown): AppDat
     learning: () => normLearning(value),
     projects: () => normProjects(value),
     internships: () => normInternships(value),
+    speaking: () => normSpeaking(value),
     achievements: () => normAchievements(value),
     allowances: () => normAllowances(value),
   };
@@ -559,5 +596,5 @@ export function normalizeKey<K extends StoreKey>(key: K, value: unknown): AppDat
 
 export const STORE_KEYS: StoreKey[] = [
   'settings', 'tasks', 'templates', 'habits', 'events', 'notes', 'links', 'stats', 'pomodoro', 'bgImage',
-  'dsa', 'learning', 'projects', 'internships', 'achievements', 'allowances',
+  'dsa', 'learning', 'projects', 'internships', 'speaking', 'achievements', 'allowances',
 ];

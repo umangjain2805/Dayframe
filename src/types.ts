@@ -140,7 +140,7 @@ export interface Stats {
 
 export type WidgetId =
   | 'tasks' | 'pomodoro' | 'habits' | 'agenda' | 'notes' | 'links' | 'analytics' | 'wellbeing'
-  | 'unlock' | 'screentime' | 'heatmap' | 'streaks' | 'dsa' | 'internships';
+  | 'unlock' | 'screentime' | 'heatmap' | 'streaks' | 'dsa' | 'internships' | 'speaking';
 
 export interface WellbeingSettings {
   /** Limiter on/off (as currently in force). */
@@ -262,6 +262,8 @@ export type ActivityCategory = 'tasks' | 'coding' | 'focus' | 'habits';
 export interface ModuleFlags {
   developer: boolean;
   internships: boolean;
+  /** Speak & Reflect: recorded speaking practice with self-review. */
+  speaking: boolean;
   achievements: boolean;
   /** Desktop notifications for interviews, follow-ups, deadlines and revisions. */
   reminders: boolean;
@@ -429,6 +431,41 @@ export interface InternshipsState {
   weeklyGoal: number;
 }
 
+// --- Speak & Reflect ----------------------------------------------------------------------
+
+export type SpeakingDimension = 'confidence' | 'fluency' | 'grammar' | 'clarity' | 'eyeContact' | 'bodyLanguage';
+/** Self-assessment per dimension: 1-5, or 0 when not rated yet. */
+export type SpeakingScores = Record<SpeakingDimension, number>;
+export type NoteKind = 'mistake' | 'improve' | 'good';
+
+export interface SpeakingNote {
+  id: string;
+  /** Position in the recording, in seconds. */
+  at: number;
+  kind: NoteKind;
+  text: string;
+}
+
+export interface SpeakingSession {
+  id: string;
+  topic: string;
+  createdAt: number;
+  date: DateKey;
+  durationSec: number;
+  /** The video lives only in IndexedDB and is deleted automatically after 5 days. */
+  hasVideo: boolean;
+  videoExpiresAt: number;
+  videoDeletedAt: number | null;
+  scores: SpeakingScores;
+  /** Overall improvement notes. */
+  summary: string;
+  notes: SpeakingNote[];
+}
+
+export interface SpeakingState {
+  sessions: SpeakingSession[];
+}
+
 // --- Misc runtime -------------------------------------------------------------------------
 
 /** Temporary, user-requested exception to a non-strict block. */
@@ -457,6 +494,7 @@ export interface AppData {
   learning: LearningState;
   projects: ProjectsState;
   internships: InternshipsState;
+  speaking: SpeakingState;
   achievements: AchievementsState;
   allowances: TempAllow[];
 }

@@ -37,12 +37,13 @@ export const WIDGET_SPECS: Record<WidgetId, WidgetSpec> = {
   screentime: { label: 'Screen time today', minW: 6, minH: 4, maxH: 14, x: 8, y: 21, w: 8, h: 5 },
   dsa: { label: 'DSA today', minW: 6, minH: 4, maxH: 14, x: 16, y: 21, w: 8, h: 5 },
   internships: { label: 'Internship pipeline', minW: 6, minH: 4, maxH: 14, x: 0, y: 26, w: 8, h: 5 },
+  speaking: { label: 'Speak & Reflect', minW: 5, minH: 4, maxH: 10, x: 8, y: 26, w: 7, h: 5 },
 };
 
 export const ALL_WIDGETS = Object.keys(WIDGET_SPECS) as WidgetId[];
 
 /** New V2 widgets start hidden so the New Tab stays focused; users add them in edit mode. */
-export const DEFAULT_HIDDEN: WidgetId[] = ['heatmap', 'streaks', 'unlock', 'screentime', 'dsa', 'internships'];
+export const DEFAULT_HIDDEN: WidgetId[] = ['heatmap', 'streaks', 'unlock', 'screentime', 'dsa', 'internships', 'speaking'];
 
 export function widgetLabel(id: WidgetId): string {
   return WIDGET_SPECS[id].label;

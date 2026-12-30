@@ -9,6 +9,7 @@
  * - Screen time tracking (focused window, active tab, idle/locked aware).
  * - Shorts/Reels counting (single writer, serialized).
  * - Reminders for interviews, follow-ups, deadlines and revisions.
+ * - Speak & Reflect: deletes recordings 5 days after creation (checked every tick).
  * Everything is re-derived from chrome.storage, so it survives worker termination,
  * browser restarts and extension updates.
  */
@@ -25,6 +26,7 @@ import { ALLOW_ALARM, invalidateRules, scheduleSync, syncNow } from './enforcer'
 import { clearScreenTimeHistory, importScreenTime, LIMIT_ALARM, onUsageCredited, setIdleInterval, track } from './screenTime';
 import { checkSchedules, SCHEDULE_ALARM } from './scheduler';
 import { syncContentScripts } from './permissions';
+import { cleanupExpiredVideos, idbVideoStore } from '../lib/speakingVideo';
 
 const coordinators = {
   youtube: createShortsCoordinator(chromeAdapter, Date.now, 'youtube'),
@@ -79,6 +81,13 @@ async function checkReminders() {
   await chrome.storage.local.set({ [REMINDER_LOG]: [...sent, ...due.map((r) => r.id)].slice(-400) });
 }
 
+// --- Speak & Reflect ---------------------------------------------------------------------
+
+/** Deletes expired recordings. Cheap (one IndexedDB key scan), so it runs on every heartbeat. */
+async function cleanupRecordings() {
+  await cleanupExpiredVideos(idbVideoStore, chromeAdapter).catch((e: unknown) => console.error('Dayframe: recording cleanup failed', e));
+}
+
 // --- Lifecycle ------------------------------------------------------------------------------
 
 async function ensureTick() {
@@ -100,6 +109,7 @@ function boot(): Promise<void> {
       syncContentScripts(),
       checkPomodoro(),
       checkSchedules((t, m) => notify(t, m, 'app.html#/focus')),
+      cleanupRecordings(),
       coordinators.youtube.prune(),
       coordinators.instagram.prune(),
     ]);
@@ -125,6 +135,7 @@ chrome.alarms.onAlarm.addListener((alarm) => {
         await checkSchedules((t, m) => notify(t, m, 'app.html#/focus'));
         await checkPomodoro();
         await checkReminders().catch(() => undefined);
+        await cleanupRecordings();
         await syncNow();
         break;
       case SCHEDULE_ALARM:

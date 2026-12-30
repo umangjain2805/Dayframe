@@ -1,6 +1,6 @@
 import { lazy, Suspense, useEffect, useState, type ComponentType } from 'react';
 import {
-  BarChart3, Briefcase, CalendarDays, Code2, FolderGit2, GraduationCap, HeartPulse, KeyRound, LayoutDashboard, Menu as MenuIcon, MonitorSmartphone, Settings,
+  BarChart3, Briefcase, CalendarDays, Code2, FolderGit2, GraduationCap, HeartPulse, KeyRound, Mic, LayoutDashboard, Menu as MenuIcon, MonitorSmartphone, Settings,
   ShieldCheck, Trophy, X,
 } from 'lucide-react';
 import { useStore } from '../../storage/store';
@@ -22,6 +22,7 @@ const ROUTES = {
   learning: lazy(() => named(import('../../features/dev/LearningPage'), 'LearningPage')),
   projects: lazy(() => named(import('../../features/dev/ProjectsPage'), 'ProjectsPage')),
   internships: lazy(() => named(import('../../features/internships/InternshipsPage'), 'InternshipsPage')),
+  speak: lazy(() => named(import('../../features/speaking/SpeakPage'), 'SpeakPage')),
   analytics: lazy(() => named(import('../../features/analytics/AnalyticsPage'), 'AnalyticsPage')),
   achievements: lazy(() => named(import('../../features/achievements/AchievementsPage'), 'AchievementsPage')),
 };
@@ -37,6 +38,7 @@ const TITLES: Record<Route, string> = {
   learning: 'Learning',
   projects: 'Projects',
   internships: 'Internships',
+  speak: 'Speak & Reflect',
   analytics: 'Analytics',
   achievements: 'Achievements',
 };
@@ -90,6 +92,7 @@ export function AppShell() {
       label: 'Career & progress',
       items: [
         { id: 'internships', label: 'Internships', icon: Briefcase, show: modules.internships },
+        { id: 'speak', label: 'Speak & Reflect', icon: Mic, show: modules.speaking },
         { id: 'analytics', label: 'Analytics', icon: BarChart3 },
         { id: 'achievements', label: 'Achievements', icon: Trophy, show: modules.achievements },
       ],

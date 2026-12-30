@@ -69,6 +69,7 @@ export function parseImport(text: string, now = Date.now()): ImportResult {
     data.learning && data.learning.roadmaps.length > 0 && `${data.learning.roadmaps.length} roadmaps`,
     data.projects && data.projects.items.length > 0 && `${data.projects.items.length} projects`,
     data.internships && data.internships.apps.length > 0 && `${data.internships.apps.length} applications`,
+    data.speaking && data.speaking.sessions.length > 0 && `${data.speaking.sessions.length} speaking sessions`,
     history && Object.keys(history.screentime.days).length > 0 && `${Object.keys(history.screentime.days).length} days of screen time`,
   ]
     .filter(Boolean)

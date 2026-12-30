@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { BarChart3, Briefcase, CalendarDays, Code2, Globe, LayoutGrid, Search, Settings, ShieldCheck, Sparkles } from 'lucide-react';
+import { BarChart3, Briefcase, CalendarDays, Code2, Globe, LayoutGrid, Mic, Search, Settings, ShieldCheck, Sparkles } from 'lucide-react';
 import { useStore } from '../../storage/store';
 import { setUI, useUI } from '../../storage/ui';
 import { useClock } from '../../hooks/useToday';
@@ -13,6 +13,7 @@ function useNavItems() {
     { href: 'app.html#/focus', label: 'Focus & limits', icon: ShieldCheck, show: true },
     { href: 'app.html#/dsa', label: 'Developer', icon: Code2, show: modules.developer },
     { href: 'app.html#/internships', label: 'Internships', icon: Briefcase, show: modules.internships },
+    { href: 'app.html#/speak', label: 'Speak & Reflect', icon: Mic, show: modules.speaking },
     { href: 'app.html#/analytics', label: 'Analytics', icon: BarChart3, show: true },
   ].filter((i) => i.show);
 }

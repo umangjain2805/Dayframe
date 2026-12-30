@@ -24,6 +24,7 @@ const UnlockWidget = lazy(() => import('../../features/unlock/UnlockWidget'));
 const ScreenTimeWidget = lazy(() => import('../../features/screentime/ScreenTimeWidget'));
 const DsaWidget = lazy(() => import('../../features/dev/DsaWidget'));
 const InternshipsWidget = lazy(() => import('../../features/internships/InternshipsWidget'));
+const SpeakingWidget = lazy(() => import('../../features/speaking/SpeakingWidget'));
 
 const WIDGETS: Record<WidgetId, ComponentType> = {
   tasks: TasksWidget,
@@ -40,6 +41,7 @@ const WIDGETS: Record<WidgetId, ComponentType> = {
   screentime: ScreenTimeWidget,
   dsa: DsaWidget,
   internships: InternshipsWidget,
+  speaking: SpeakingWidget,
 };
 
 const GAP = 16;
@@ -53,6 +55,7 @@ function effectiveHidden(s: Settings): WidgetId[] {
   const out = new Set(s.hiddenWidgets);
   if (!s.modules.developer) out.add('dsa');
   if (!s.modules.internships) out.add('internships');
+  if (!s.modules.speaking) out.add('speaking');
   if (!s.modules.achievements) out.add('streaks');
   return [...out];
 }
@@ -299,7 +302,7 @@ function EditOverlay({ id, size, onPointerDown, onResizeDown, onPointerMove, onP
 
 function EditBar({ hidden }: { hidden: WidgetId[] }) {
   const modules = useStore('settings').modules;
-  const addable = hidden.filter((w) => (w !== 'dsa' || modules.developer) && (w !== 'internships' || modules.internships) && (w !== 'streaks' || modules.achievements));
+  const addable = hidden.filter((w) => (w !== 'dsa' || modules.developer) && (w !== 'internships' || modules.internships) && (w !== 'speaking' || modules.speaking) && (w !== 'streaks' || modules.achievements));
   const show = (id: WidgetId) => setKey('settings', (s) => ({ ...s, hiddenWidgets: s.hiddenWidgets.filter((w) => w !== id) }));
   return (
     <div className="flex flex-wrap items-center gap-3 rounded-xl border border-accent/40 bg-accent/10 px-4 py-2.5 text-sm animate-rise" role="status">

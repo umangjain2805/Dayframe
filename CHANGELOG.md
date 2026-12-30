@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+### Added
+- **Speak & Reflect**: enter a topic, prepare for 30 s, record up to 5 min with webcam and mic, then review with playback, timestamped mistake/improvement notes and self-assessment (confidence, fluency, grammar, clarity, eye contact, body language). Daily streaks and progress analytics, a dashboard widget and a module switch in Settings. Videos are stored only in IndexedDB, can be downloaded or deleted manually, and are deleted automatically 5 days after creation (on every Dayframe open and on the service worker heartbeat). Topics, scores, notes and history are kept after the video is gone.
+
 ## 2.0.0 — Dayframe V2: Personal Productivity OS
 
 ### Added

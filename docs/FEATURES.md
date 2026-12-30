@@ -105,6 +105,10 @@ Every active system is enforced independently and a site is blocked if **any** o
 - **Records & weekly goals:** most tasks/focus/coding in a day, best task week, consecutive weeks meeting the DSA, application and focus goals.
 - **Achievements:** 25 milestones (e.g. 100 tasks, first Deep Work session, 50 problems, 7-day coding streak, first offer). Existing history is scanned silently on first run; afterwards one small card with a soft glow appears when you reach a new one (no sounds, no confetti, auto-dismissed). Can be turned off in Settings → Modules.
 
+## Speak & Reflect
+
+Practise spoken English on camera. Enter a topic (required), prepare for 30 seconds, then record up to 5 minutes. Review the video with timestamped notes (mistake, improve, went well), rate six skills from 1 to 5, and track streaks and score trends. Everything is local: recordings are kept in IndexedDB, never uploaded, and are removed 5 days after creation; you can also download or delete them sooner. Scores, topics and notes stay after the video is deleted. Camera and microphone access is requested by the browser the first time you record.
+
 ## Zen mode
 
 `Z` (when not typing) or the ✦ header button. Shows a large timer (Pomodoro or Deep Work), the current priority (first unfinished task by priority), the clock and minimal controls (start/pause, start Deep Work, complete the task). `Space` starts/pauses, `Esc` or `Z` exits, the ⛶ button enters full screen (only on your click). The rest of the page is inert while it's open.

@@ -5,6 +5,8 @@ import '../index.css';
 import { initStore, onStoreError } from '../storage/store';
 import { toast } from '../storage/ui';
 import { Providers } from './Providers';
+import { storage } from '../storage/adapter';
+import { cleanupExpiredVideos, idbVideoStore } from '../lib/speakingVideo';
 
 /** Loads saved data (running migrations when needed), then renders a Dayframe page. */
 export function bootstrap(render: () => ReactNode) {
@@ -34,6 +36,8 @@ export function bootstrap(render: () => ReactNode) {
       console.error('Dayframe: failed to load saved data, using defaults.', err);
     })
     .finally(() => {
+      // Delete recordings older than 5 days whenever Dayframe opens (also runs hourly in the service worker).
+      void cleanupExpiredVideos(idbVideoStore, storage).catch(() => undefined);
       root.render(
         <StrictMode>
           <Providers>{render()}</Providers>

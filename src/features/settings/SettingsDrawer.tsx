@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Copy, Download, ExternalLink, ImagePlus, LayoutGrid, Link2Off, RefreshCw, RotateCcw, Upload, X } from 'lucide-react';
 import type { Appearance, SearchEngineId, Settings, ThemeMode, WidgetId } from '../../types';
 import { ConfirmDialog } from '../../components/ui/Modal';
+import { idbVideoStore } from '../../lib/speakingVideo';
 import { Field, Segmented, Switch } from '../../components/ui/controls';
 import { getState, resetAll, setKey, setMany, useStore } from '../../storage/store';
 import { setUI, toast, useUI } from '../../storage/ui';
@@ -363,6 +364,7 @@ function SettingsBody() {
         <div className="divide-y divide-line rounded-xl border border-line px-4">
           <Switch label="Developer tools" description="DSA tracker, learning roadmaps and projects" checked={settings.modules.developer} onChange={(developer) => patchSettings({ modules: { ...settings.modules, developer } })} />
           <Switch label="Internship tracker" checked={settings.modules.internships} onChange={(internships) => patchSettings({ modules: { ...settings.modules, internships } })} />
+          <Switch label="Speak & Reflect" description="Recorded speaking practice. Videos stay on this device and are deleted after 5 days" checked={settings.modules.speaking} onChange={(speaking) => patchSettings({ modules: { ...settings.modules, speaking } })} />
           <Switch label="Achievements & celebrations" checked={settings.modules.achievements} onChange={(achievements) => patchSettings({ modules: { ...settings.modules, achievements } })} />
           <Switch label="Reminder notifications" description="Interviews, follow-ups, deadlines and DSA revisions" checked={settings.modules.reminders} onChange={(reminders) => patchSettings({ modules: { ...settings.modules, reminders } })} />
         </div>
@@ -450,13 +452,14 @@ function SettingsBody() {
         open={confirm === 'all'}
         onClose={() => setConfirm(null)}
         title="Erase all data?"
-        message="This permanently deletes all tasks, habits, events, notes, links, statistics, developer and internship data, screen time, Shorts/Reels history and settings in this browser. Today's usage counts are kept and strict-mode protections still apply. This cannot be undone."
+        message="This permanently deletes all tasks, habits, events, notes, links, statistics, developer and internship data, speaking practice (including recordings), screen time, Shorts/Reels history and settings in this browser. Today's usage counts are kept and strict-mode protections still apply. This cannot be undone."
         confirmLabel="Erase everything"
         danger
         onConfirm={() => {
           const kept = protectSettings(settings, defaultSettings());
           resetAll();
           setKey('settings', (s) => ({ ...s, wellbeing: kept.wellbeing, reels: kept.reels, unlock: kept.unlock, limits: kept.limits }));
+          void idbVideoStore.clear().catch(() => undefined);
           void clearShortsHistory().catch(() => undefined);
           void clearScreenTimeHistory().catch(() => undefined);
           if (isExtension) void disconnect();
