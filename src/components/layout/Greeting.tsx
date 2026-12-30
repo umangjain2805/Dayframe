@@ -18,7 +18,7 @@ export function Greeting() {
           {name && (
             <button
               type="button"
-              className="text-accent-ink hover:underline hover:decoration-2 hover:underline-offset-4"
+              className="text-gradient hover:opacity-80"
               onClick={() => setUI({ settingsOpen: true, settingsSection: 'profile' })}
               title="Change name"
             >
@@ -29,7 +29,7 @@ export function Greeting() {
         <p className="mt-1 truncate text-[clamp(0.95rem,1.1vw,1.15rem)] text-muted">{subtitleFor(hour)}</p>
       </div>
       <time
-        className="shrink-0 text-[clamp(2rem,3.1vw,3.2rem)] font-semibold leading-none tracking-[-0.02em] tabular-nums"
+        className="shrink-0 rounded-2xl border border-line/60 bg-card/40 px-5 py-2.5 text-[clamp(1.8rem,2.8vw,2.9rem)] font-semibold leading-none tracking-[-0.02em] tabular-nums shadow-sm backdrop-blur-md"
         dateTime={now.toISOString()}
         aria-label={`Current time ${formatClock(now, settings.clock24h)}`}
       >

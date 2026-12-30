@@ -22,9 +22,9 @@ export function Header() {
   const nav = useNavItems();
   const edit = useUI((s) => s.arrangeMode);
   return (
-    <header className="flex h-[58px] shrink-0 items-center gap-4 border-b border-line/80 px-5 sm:px-8">
+    <header className="glass-bar sticky top-0 z-40 flex h-[60px] shrink-0 items-center gap-4 border-b border-line/60 px-5 sm:px-8">
       <div className="flex shrink-0 items-center gap-3 lg:w-[230px]">
-        <CalendarDays size={28} strokeWidth={1.7} className="text-accent" aria-hidden />
+        <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-accent/12 ring-1 ring-accent/25"><CalendarDays size={20} strokeWidth={1.9} className="text-accent" aria-hidden /></span>
         <span className="hidden text-[1.3rem] font-semibold tracking-[-0.01em] sm:inline">Dayframe</span>
       </div>
       <div className="flex min-w-0 flex-1 justify-center">
@@ -90,7 +90,7 @@ function SearchBar() {
 
   return (
     <form role="search" onSubmit={submit} className="w-full max-w-[640px]">
-      <label className="flex h-10 items-center gap-3 rounded-lg border border-line bg-elev/50 px-3.5 transition-colors focus-within:border-accent/50 focus-within:bg-elev/80">
+      <label className="flex h-10 items-center gap-3 rounded-full border border-line bg-elev/50 px-4 shadow-sm transition-all hover:border-faint/50 focus-within:border-accent/50 focus-within:bg-elev/80 focus-within:shadow-[0_0_0_3px_rgb(var(--accent)/0.14)]">
         {isUrl ? <Globe size={20} className="shrink-0 text-muted" aria-hidden /> : <Search size={20} className="shrink-0 text-muted" aria-hidden />}
         <input
           ref={ref}

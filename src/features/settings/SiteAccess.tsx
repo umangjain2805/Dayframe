@@ -1,6 +1,5 @@
 import { Globe, ShieldAlert } from 'lucide-react';
-import { toast } from '../../storage/ui';
-import { ALL_SITES, INSTAGRAM, requestOrigins, revokeOrigins, useSiteAccess } from '../../hooks/usePermissions';
+import { ALL_SITES, INSTAGRAM, askForAccess, revokeOrigins, useSiteAccess } from '../../hooks/usePermissions';
 
 /** Shown on pages whose features work better (or only) with site access. */
 export function SiteAccessBanner({ reason }: { reason: string }) {
@@ -15,7 +14,7 @@ export function SiteAccessBanner({ reason }: { reason: string }) {
       <button
         type="button"
         className="btn-primary h-9 text-sm"
-        onClick={() => void requestOrigins(ALL_SITES).then((ok) => toast(ok ? 'Site access granted.' : 'Site access was not granted.'))}
+        onClick={() => askForAccess(ALL_SITES)}
       >
         <Globe size={15} /> Allow site access
       </button>
@@ -38,7 +37,7 @@ export function PermissionsSection() {
           Revoke
         </button>
       ) : (
-        <button type="button" className="btn-primary h-8 shrink-0 text-xs" onClick={() => void requestOrigins(origins)} disabled={granted === null}>
+        <button type="button" className="btn-primary h-8 shrink-0 text-xs" onClick={() => askForAccess(origins, label)} disabled={granted === null}>
           Allow
         </button>
       )}
