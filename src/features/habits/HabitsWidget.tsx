@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { ChevronDown, Flame, Plus, Sprout } from 'lucide-react';
+import { ChevronDown, Flame, KeyRound, Plus, Sprout } from 'lucide-react';
 import { WidgetCard } from '../../components/ui/WidgetCard';
 import { Checkbox } from '../../components/ui/controls';
 import { Menu } from '../../components/ui/Menu';
@@ -100,6 +100,7 @@ export function HabitsWidget() {
                       >
                         <Icon size={17} strokeWidth={1.8} className="shrink-0" />
                         <span className="truncate">{h.name}</span>
+                        {h.mandatory && <KeyRound size={12} className="shrink-0 text-accent-ink" aria-label="Mandatory to unlock" />}
                       </button>
                     </th>
                     {dates.map((d) => {

@@ -1,5 +1,6 @@
 import { KeyRound, Lock, Unlock } from 'lucide-react';
-import { useStore } from '../../storage/store';
+import { setKey, useStore } from '../../storage/store';
+import { isDone, toggleHabit } from '../../lib/habits';
 import { useClock } from '../../hooks/useToday';
 import { Checkbox } from '../../components/ui/controls';
 import { Progress } from '../../components/ui/kit';
@@ -36,6 +37,25 @@ export function UnlockRequirements({ status, compact = false }: { status: Unlock
               <li key={t.id} className="flex items-center gap-2.5 text-sm">
                 <Checkbox size="sm" checked={t.completed} disabled={!exists} onChange={() => toggleTaskDone(t.id, today)} label={`Mark "${t.title}" as ${t.completed ? 'not done' : 'done'}`} />
                 <span className={`truncate ${t.completed ? 'text-muted line-through' : ''}`}>{t.title}</span>
+                <KeyRound size={12} className="shrink-0 text-accent-ink" aria-hidden />
+              </li>
+            );
+          })}
+        </ul>
+      )}
+      {status.mandatoryHabits.length > 0 && (
+        <ul className={`space-y-1.5 ${compact ? 'max-h-[120px] overflow-y-auto' : ''}`} aria-label="Mandatory habits for today">
+          {status.mandatoryHabits.map((habit) => {
+            const done = isDone(habit, today);
+            return (
+              <li key={habit.id} className="flex items-center gap-2.5 text-sm">
+                <Checkbox
+                  size="sm"
+                  checked={done}
+                  onChange={() => setKey('habits', (habits) => habits.map((h) => h.id === habit.id ? toggleHabit(h, today) : h))}
+                  label={`Mark "${habit.name}" as ${done ? 'not done' : 'done'} today`}
+                />
+                <span className={`truncate ${done ? 'text-muted line-through' : ''}`}>{habit.name}</span>
                 <KeyRound size={12} className="shrink-0 text-accent-ink" aria-hidden />
               </li>
             );

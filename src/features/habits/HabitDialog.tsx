@@ -2,13 +2,14 @@ import { useEffect, useMemo, useState } from 'react';
 import { Trash2 } from 'lucide-react';
 import type { Habit, HabitIcon } from '../../types';
 import { Modal, ConfirmDialog } from '../../components/ui/Modal';
-import { Field } from '../../components/ui/controls';
-import { setKey, useStore } from '../../storage/store';
+import { Field, Switch } from '../../components/ui/controls';
+import { getState, setKey, useStore } from '../../storage/store';
 import { setUI, useUI } from '../../storage/ui';
 import { useClock } from '../../hooks/useToday';
 import { addDays, diffDays, formatShortDate, startOfWeek, toDateKey } from '../../lib/date';
 import { completionRate, currentStreak, isDone, longestStreak, totalCompletions } from '../../lib/habits';
 import { uid } from '../../lib/id';
+import { isMandatoryHabitLocked } from '../../lib/unlock';
 import { HABIT_ICONS } from './icons';
 
 const WEEKS = 16;
@@ -17,32 +18,39 @@ const WEEKS = 16;
 export function HabitDialog() {
   const habitId = useUI((s) => s.habitId);
   const habits = useStore('habits');
+  const settings = useStore('settings');
   const { today } = useClock();
   const habit = habitId && habitId !== 'new' ? habits.find((h) => h.id === habitId) : undefined;
   const isNew = habitId === 'new';
   const [name, setName] = useState('');
   const [icon, setIcon] = useState<HabitIcon>('code');
+  const [mandatory, setMandatory] = useState(false);
   const [confirm, setConfirm] = useState(false);
 
   useEffect(() => {
     setName(habit?.name ?? '');
     setIcon(habit?.icon ?? 'code');
+    setMandatory(habit?.mandatory === true);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [habitId]);
 
   const close = () => setUI({ habitId: null });
   const open = isNew || !!habit;
+  const locked = !!habit && isMandatoryHabitLocked(habit, settings, today);
+  const isLockedNow = (h: Habit) => isMandatoryHabitLocked(h, getState().settings, toDateKey(new Date()));
 
   const save = (e: React.FormEvent) => {
     e.preventDefault();
     const trimmed = name.trim();
     if (!trimmed) return;
     if (habit) {
-      setKey('habits', (hs) => hs.map((h) => (h.id === habit.id ? { ...h, name: trimmed, icon } : h)));
+      setKey('habits', (hs) => hs.map((h) => (
+        h.id === habit.id ? { ...h, name: trimmed, icon, mandatory: mandatory || isLockedNow(h) } : h
+      )));
     } else {
       setKey('habits', (hs) => [
         ...hs,
-        { id: uid('h'), name: trimmed, icon, createdAt: Date.now(), order: hs.reduce((m, h) => Math.max(m, h.order), -1) + 1, completions: {} },
+        { id: uid('h'), name: trimmed, icon, mandatory, createdAt: Date.now(), order: hs.reduce((m, h) => Math.max(m, h.order), -1) + 1, completions: {} },
       ]);
     }
     close();
@@ -58,7 +66,7 @@ export function HabitDialog() {
         footer={
           <>
             {habit && (
-              <button type="button" className="btn-danger mr-auto" onClick={() => setConfirm(true)}>
+              <button type="button" className="btn-danger mr-auto" disabled={locked} onClick={() => setConfirm(true)}>
                 <Trash2 size={16} /> Delete
               </button>
             )}
@@ -75,6 +83,13 @@ export function HabitDialog() {
           <Field label="Name">
             <input className="input" value={name} maxLength={60} onChange={(e) => setName(e.target.value)} placeholder="e.g. Meditate" />
           </Field>
+          <Switch
+            label="Mandatory to unlock"
+            description={locked ? 'Complete this habit today to change this setting in strict mode.' : 'Require a daily check-in when Task-to-Unlock is on.'}
+            checked={mandatory || locked}
+            disabled={locked}
+            onChange={setMandatory}
+          />
           <div>
             <span className="label">Icon</span>
             <div className="flex flex-wrap gap-2" role="radiogroup" aria-label="Habit icon">
@@ -109,7 +124,7 @@ export function HabitDialog() {
         confirmLabel="Delete habit"
         danger
         onConfirm={() => {
-          if (habit) setKey('habits', (hs) => hs.filter((h) => h.id !== habit.id));
+          if (habit) setKey('habits', (hs) => hs.filter((h) => h.id !== habit.id || isLockedNow(h)));
           close();
         }}
       />

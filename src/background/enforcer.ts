@@ -26,7 +26,7 @@ export function blockedPageUrl(): string {
 }
 
 async function readInput() {
-  const raw = await chrome.storage.local.get(['settings', 'pomodoro', 'tasks', 'templates', 'stats', 'allowances', SCREENTIME_KEY]);
+  const raw = await chrome.storage.local.get(['settings', 'pomodoro', 'tasks', 'templates', 'habits', 'stats', 'allowances', SCREENTIME_KEY]);
   const now = Date.now();
   const today = todayKey(now);
   return {
@@ -34,6 +34,7 @@ async function readInput() {
     pomodoro: normalizeKey('pomodoro', raw.pomodoro),
     tasks: normalizeKey('tasks', raw.tasks),
     templates: normalizeKey('templates', raw.templates),
+    habits: normalizeKey('habits', raw.habits),
     stats: normalizeKey('stats', raw.stats),
     allowances: normalizeKey('allowances', raw.allowances),
     usageToday: normScreenTimeData(raw[SCREENTIME_KEY]).days[today] ?? {},

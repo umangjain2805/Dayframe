@@ -162,7 +162,7 @@ chrome.storage.onChanged.addListener((changes, area) => {
     setIdleInterval(s.screenTime.idleSeconds);
     void checkSchedules((t, m) => notify(t, m, 'app.html#/focus'));
   }
-  if (changes.settings || changes.pomodoro || changes.tasks || changes.templates || changes.stats || changes.allowances) scheduleSync();
+  if (changes.settings || changes.pomodoro || changes.tasks || changes.templates || changes.habits || changes.stats || changes.allowances) scheduleSync();
 });
 
 // Screen time events.

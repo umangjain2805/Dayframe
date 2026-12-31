@@ -57,6 +57,7 @@ export interface Habit {
   id: string;
   name: string;
   icon: HabitIcon;
+  mandatory?: boolean;
   createdAt: number;
   order: number;
   /** Dates on which the habit was completed. */

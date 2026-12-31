@@ -34,12 +34,13 @@ export function Checkbox({ checked, onChange, label, disabled, size = 'md', clas
 
 interface SwitchProps {
   checked: boolean;
+  disabled?: boolean;
   onChange: (v: boolean) => void;
   label: string;
   description?: string;
 }
 
-export function Switch({ checked, onChange, label, description }: SwitchProps) {
+export function Switch({ checked, disabled, onChange, label, description }: SwitchProps) {
   return (
     <label className="flex cursor-pointer items-center justify-between gap-4 py-2">
       <span>
@@ -51,8 +52,9 @@ export function Switch({ checked, onChange, label, description }: SwitchProps) {
         role="switch"
         aria-checked={checked}
         aria-label={label}
+        disabled={disabled}
         onClick={() => onChange(!checked)}
-        className={`relative h-6 w-11 shrink-0 rounded-full transition-colors ${checked ? 'bg-accent' : 'bg-line'}`}
+        className={`relative h-6 w-11 shrink-0 rounded-full transition-colors disabled:cursor-not-allowed disabled:opacity-50 ${checked ? 'bg-accent' : 'bg-line'}`}
       >
         <span
           className={`absolute top-0.5 h-5 w-5 rounded-full bg-white shadow transition-all ${checked ? 'left-[22px]' : 'left-0.5'}`}

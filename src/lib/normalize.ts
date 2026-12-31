@@ -112,6 +112,7 @@ export function normHabit(v: unknown): Habit | null {
     id: v.id,
     name: str(v.name, '', 60),
     icon: oneOf(v.icon, HABIT_ICONS, 'code'),
+    mandatory: bool(v.mandatory, false),
     createdAt: num(v.createdAt, Date.now()),
     order: num(v.order, 0),
     completions,

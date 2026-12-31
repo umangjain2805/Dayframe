@@ -8,8 +8,9 @@ export function useUnlockStatus(): UnlockStatus & { strict: boolean; sites: stri
   const settings = useStore('settings');
   const tasks = useStore('tasks');
   const templates = useStore('templates');
+  const habits = useStore('habits');
   const stats = useStore('stats');
   const { today } = useClock();
   const eff = effectiveBox(settings.unlock, today);
-  return { ...unlockStatus(eff.value, tasks, stats, today, templates), strict: eff.strict, sites: eff.value.sites };
+  return { ...unlockStatus(eff.value, tasks, stats, today, templates, habits), strict: eff.strict, sites: eff.value.sites };
 }

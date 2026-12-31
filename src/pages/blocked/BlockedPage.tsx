@@ -36,6 +36,7 @@ export function BlockedPage() {
   const pomodoro = useStore('pomodoro');
   const tasks = useStore('tasks');
   const templates = useStore('templates');
+  const habits = useStore('habits');
   const stats = useStore('stats');
   const allowances = useStore('allowances');
   const screen = useScreenTime();
@@ -50,9 +51,9 @@ export function BlockedPage() {
   const usageToday = useMemo(() => screen.days[today] ?? {}, [screen, today]);
   const matches = useMemo(() => {
     if (!host) return [];
-    const blocks = computeBlocks({ settings, pomodoro, tasks, templates, stats, allowances, usageToday, now, today });
+    const blocks = computeBlocks({ settings, pomodoro, tasks, templates, habits, stats, allowances, usageToday, now, today });
     return blocksForHost(host, blocks);
-  }, [host, settings, pomodoro, tasks, templates, stats, allowances, usageToday, now, today]);
+  }, [host, settings, pomodoro, tasks, templates, habits, stats, allowances, usageToday, now, today]);
 
   // As soon as nothing blocks this site any more, return to it.
   useEffect(() => {

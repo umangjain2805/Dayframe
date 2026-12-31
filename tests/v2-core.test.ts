@@ -256,12 +256,25 @@ describe('website restriction evaluator', () => {
   const NOW = new Date(2026, 11, 30, 10).getTime();
   const base = (patch: Partial<EnforcementInput> = {}): EnforcementInput => {
     const d: AppData = defaultData(NOW);
-    return { settings: d.settings, pomodoro: d.pomodoro, tasks: [], templates: [], stats: d.stats, allowances: [], usageToday: {}, now: NOW, today: T, ...patch };
+    return { settings: d.settings, pomodoro: d.pomodoro, tasks: [], templates: [], habits: [], stats: d.stats, allowances: [], usageToday: {}, now: NOW, today: T, ...patch };
   };
   const deep = (strict: boolean): PomodoroState => startDeepWork(idleState('focus', DEFAULT_POMODORO, 0, NOW), { minutes: 50, strict }, NOW);
 
   it('blocks nothing by default', () => {
     expect(computeBlocks(base())).toEqual([]);
+  });
+
+  it('blocks until all mandatory habits are checked today, even when mandatory tasks are disabled', () => {
+    const settings = defaultSettings();
+    settings.unlock.value = { ...defaultUnlockRules(), enabled: true, requireMandatory: false };
+    const habit = { id: 'h1', name: 'Exercise', icon: 'dumbbell' as const, createdAt: NOW - 86_400_000, order: 0, mandatory: true };
+    const optional = { ...habit, id: 'h2', mandatory: undefined, completions: {} };
+    const second = { ...habit, id: 'h3', completions: { [T]: true as const } };
+    const check = (completions: AppData['habits'][number]['completions']) =>
+      computeBlocks(base({ settings, habits: [{ ...habit, completions }, optional, second] }));
+
+    expect(check({ '2026-12-29': true }).map((block) => block.kind)).toEqual(['unlock']);
+    expect(check({ [T]: true })).toEqual([]);
   });
 
   it('Deep Work blocks the blocklist, honoring the allowlist for that system only', () => {

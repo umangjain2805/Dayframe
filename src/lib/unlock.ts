@@ -1,5 +1,7 @@
 /** Task-to-Unlock and site time-limit rules: defaults, strict-mode merge and evaluation. */
-import type { DateKey, RecurringTemplate, Settings, SiteLimitRules, Stats, Task, UnlockRules } from '../types';
+import type { DateKey, Habit, RecurringTemplate, Settings, SiteLimitRules, Stats, Task, UnlockRules } from '../types';
+import { toDateKey } from './date';
+import { isDone } from './habits';
 import { effectiveBox } from './strict';
 import { focusOn } from './focus';
 import { occurrenceId, templateAppliesOn } from './tasks';
@@ -40,7 +42,7 @@ export function tightenLimits(cur: SiteLimitRules, want: SiteLimitRules): SiteLi
 }
 
 export interface Requirement {
-  key: 'mandatory' | 'tasks' | 'focus';
+  key: 'mandatory' | 'habits' | 'tasks' | 'focus';
   label: string;
   done: number;
   target: number;
@@ -54,6 +56,16 @@ export interface UnlockStatus {
   requirements: Requirement[];
   pendingTasks: Task[];
   mandatoryTasks: Task[];
+  mandatoryHabits: Habit[];
+}
+
+function isMandatoryHabitToday(habit: Habit, today: DateKey): boolean {
+  return habit.mandatory === true && toDateKey(new Date(habit.createdAt)) <= today;
+}
+
+export function isMandatoryHabitLocked(habit: Habit, settings: Settings, today: DateKey): boolean {
+  const eff = effectiveBox(settings.unlock, today);
+  return eff.strict && eff.value.enabled && isMandatoryHabitToday(habit, today) && !isDone(habit, today);
 }
 
 /**
@@ -84,10 +96,11 @@ export function mandatoryTasksFor(tasks: Task[], today: DateKey, templates: Recu
   return [...real, ...virtual];
 }
 
-export function unlockStatus(rules: UnlockRules, tasks: Task[], stats: Stats, today: DateKey, templates: RecurringTemplate[] = []): UnlockStatus {
+export function unlockStatus(rules: UnlockRules, tasks: Task[], stats: Stats, today: DateKey, templates: RecurringTemplate[] = [], habits: Habit[] = []): UnlockStatus {
   const mandatory = mandatoryTasksFor(tasks, today, templates);
   const pendingTasks = mandatory.filter((t) => !t.completed);
   const requirements: Requirement[] = [];
+  const mandatoryHabits = habits.filter((habit) => isMandatoryHabitToday(habit, today)).sort((a, b) => a.order - b.order);
   if (rules.requireMandatory) {
     const done = mandatory.length - pendingTasks.length;
     requirements.push({ key: 'mandatory', label: 'Mandatory tasks', done, target: mandatory.length, met: pendingTasks.length === 0 });
@@ -96,12 +109,16 @@ export function unlockStatus(rules: UnlockRules, tasks: Task[], stats: Stats, to
     const done = stats.taskCompletions[today]?.length ?? 0;
     requirements.push({ key: 'tasks', label: 'Tasks completed today', done, target: rules.minTasks, met: done >= rules.minTasks });
   }
+  if (mandatoryHabits.length > 0) {
+    const done = mandatoryHabits.filter((habit) => isDone(habit, today)).length;
+    requirements.push({ key: 'habits', label: 'Mandatory habits', done, target: mandatoryHabits.length, met: done === mandatoryHabits.length });
+  }
   if (rules.minFocusMin > 0) {
     const done = focusOn(stats, today).minutes;
     requirements.push({ key: 'focus', label: 'Focus minutes today', done, target: rules.minFocusMin, met: done >= rules.minFocusMin });
   }
   const active = rules.enabled && rules.sites.length > 0;
-  return { active, unlocked: !active || requirements.every((r) => r.met), requirements, pendingTasks, mandatoryTasks: mandatory };
+  return { active, unlocked: !active || requirements.every((r) => r.met), requirements, pendingTasks, mandatoryTasks: mandatory, mandatoryHabits };
 }
 
 /**

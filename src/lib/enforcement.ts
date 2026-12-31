@@ -30,6 +30,7 @@ export interface EnforcementInput {
   pomodoro: AppData['pomodoro'];
   tasks: AppData['tasks'];
   templates: AppData['templates'];
+  habits: AppData['habits'];
   stats: AppData['stats'];
   allowances: TempAllow[];
   /** Screen time today, ms per host. */
@@ -61,7 +62,7 @@ export function computeBlocks(input: EnforcementInput): Block[] {
 
   const unlock = effectiveBox(settings.unlock, today);
   if (unlock.value.enabled && unlock.value.sites.length) {
-    const status = unlockStatus(unlock.value, input.tasks, input.stats, today, input.templates);
+    const status = unlockStatus(unlock.value, input.tasks, input.stats, today, input.templates, input.habits);
     const list = lift(unlock.value.sites, unlock.strict);
     if (!status.unlocked && list.length) blocks.push({ kind: 'unlock', domains: list, excluded: [], strict: unlock.strict });
   }
